@@ -1300,12 +1300,14 @@ function hkClean(s) {
   out.auto = { on: !!au.on, coin: COINS[au.coin] ? au.coin : 'btc', usd: Number(au.usd) > 0 ? Math.min(100000, Math.round(Number(au.usd) * 100) / 100) : 5 };
   return out;
 }
+// What the Windows-logo key is called on this computer.
+const WINKEY = /Win/i.test(navigator.platform) ? 'Win' : /Mac/i.test(navigator.platform) ? 'Cmd' : 'Super';
 function keyLabel(code) {
   if (!code) return '';
   const m = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Space: 'Space', Enter: 'Enter',
     Backspace: 'Backspace', Tab: 'Tab', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'",
     Comma: ',', Period: '.', Slash: '/', Backquote: '`', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', ControlLeft: 'Left Ctrl',
-    ControlRight: 'Right Ctrl', AltLeft: 'Left Alt', AltRight: 'Right Alt', MetaLeft: 'Super', MetaRight: 'Right Super', CapsLock: 'Caps Lock',
+    ControlRight: 'Right Ctrl', AltLeft: 'Left Alt', AltRight: 'Right Alt', MetaLeft: WINKEY, MetaRight: 'Right ' + WINKEY, CapsLock: 'Caps Lock',
     Delete: 'Del', Insert: 'Ins', PageUp: 'PgUp', PageDown: 'PgDn', Home: 'Home', End: 'End', NumpadEnter: 'Num Enter', NumpadAdd: 'Num +',
     NumpadSubtract: 'Num -', NumpadMultiply: 'Num *', NumpadDivide: 'Num /', NumpadDecimal: 'Num .', ContextMenu: 'Menu' };
   if (m[code]) return m[code];
@@ -1361,7 +1363,7 @@ function onHotkey(e) {
     return;
   }
   if ((e.ctrlKey || e.altKey || e.metaKey) && !MODS.includes(code)) { // Ctrl/Alt/Super shortcuts never trade
-    if (trades && !e.repeat) log('REFUSED by app: ' + keyLabel(code) + ' was pressed with Ctrl, Alt or Super held - those never trade', 'warn rej');
+    if (trades && !e.repeat) log('REFUSED by app: ' + keyLabel(code) + ' was pressed with Ctrl, Alt or ' + WINKEY + ' held - those never trade', 'warn rej');
     return;
   }
   const act = act0; if (!act) return;

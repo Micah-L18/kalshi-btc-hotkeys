@@ -4,6 +4,10 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 
+// Keep the data folder name the same whether started with npm start or from the packaged .exe
+// (Windows: %APPDATA%\kalshi-btc-hotkeys, Linux: ~/.config/kalshi-btc-hotkeys, macOS: ~/Library/Application Support/kalshi-btc-hotkeys).
+app.setPath('userData', path.join(app.getPath('appData'), 'kalshi-btc-hotkeys'));
+
 // Kalshi 15-minute up-or-down series, one per coin; the page's Bitcoin/Ethereum switch picks which one.
 // Every order call names its coin explicitly, so an order can only go to the coin on screen.
 const COINS = {

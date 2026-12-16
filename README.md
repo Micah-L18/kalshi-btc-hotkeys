@@ -6,17 +6,29 @@ The Bitcoin / Ethereum switch at the top picks the coin. Everything follows it: 
 the Greenlight panels (BTC.MicahTML.com or ETH.MicahTML.com), positions, the hotkeys and X-to-close.
 Switching always disarms. The app remembers the last coin.
 
+Works on Windows, Linux and macOS.
+
 ## Start
+
+**Windows, no install:** download `Kalshi-BTC-Hotkeys-<version>.exe` from the
+[Releases page](https://github.com/Micah-L18/kalshi-btc-hotkeys/releases) and double-click it. The file is not
+code-signed, so Windows SmartScreen shows "Windows protected your PC" the first time: click "More info", then
+"Run anyway". It takes a few seconds to open.
+
+**From source (any system):** install [Node.js](https://nodejs.org) 22 or newer, then in this folder:
 
     npm install   # first time only
     npm start
+
+To build the Windows .exe yourself, run `npm run dist` on Windows; it lands in `dist/`.
 
 ## Setup
 
 1. Create an API key on Kalshi (Account -> API keys). Save the Key ID and the private key file.
 2. Open "API key setup", paste the Key ID and the full private key PEM, choose Production or Demo, click Save.
-   Keys are stored only on this machine in Electron's userData folder (`~/.config/kalshi-btc-hotkeys/config.json`),
-   the private key encrypted with the OS keyring when available. RSA (RSA-PSS SHA-256) and Ed25519 keys both work.
+   Keys are stored only on this machine in the app's data folder (`config.json` in `%APPDATA%\kalshi-btc-hotkeys`
+   on Windows, `~/.config/kalshi-btc-hotkeys` on Linux, `~/Library/Application Support/kalshi-btc-hotkeys` on macOS),
+   the private key encrypted with the OS key store when available (Windows does this with your Windows login). RSA (RSA-PSS SHA-256) and Ed25519 keys both work.
 
 ## Hotkeys
 
