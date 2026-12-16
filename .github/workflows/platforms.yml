@@ -1,4 +1,4 @@
-name: Windows check
+name: Platform check
 on:
   push:
     branches: ['**']
@@ -37,3 +37,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/*.exe --title "$GITHUB_REF_NAME" --generate-notes || gh release upload "$GITHUB_REF_NAME" dist/*.exe --clobber
+
+  source:
+    # The app run from source on macOS and Linux (the Windows job above covers Windows).
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Smoke test from source (macOS)
+        if: runner.os == 'macOS'
+        run: npm test
+      - name: Smoke test from source (Linux, virtual display)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm test

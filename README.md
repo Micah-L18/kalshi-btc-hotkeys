@@ -8,6 +8,16 @@ Switching always disarms. The app remembers the last coin.
 
 Works on Windows, Linux and macOS.
 
+## Setup guides
+
+Step-by-step instructions, from download to first trade, plus troubleshooting:
+
+| System  | Guide                                  | How it runs                         |
+|---------|----------------------------------------|-------------------------------------|
+| Windows | **[WINDOWS-README.md](WINDOWS-README.md)** | Download one `.exe`, double-click   |
+| macOS   | **[MACOS-README.md](MACOS-README.md)**     | Install Node.js, then `npm start`   |
+| Linux   | **[LINUX-README.md](LINUX-README.md)**     | Install Node.js, then `npm start`   |
+
 ## Start
 
 **Windows, no install:** download `Kalshi-BTC-Hotkeys-<version>.exe` from the
