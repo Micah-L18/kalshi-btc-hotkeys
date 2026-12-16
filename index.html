@@ -3,7 +3,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
 <title>Kalshi BTC Hotkeys</title>
 <style>
-/* Colours and type from the Greenlight page (BTC.MicahTML.com) */
+/* Colours and type */
 :root { --bg: #090a0c; --card: #101216; --line: #1e2229; --grid: #16191e; --text: #eef0f3; --muted: #868d9a; --faint: #565c67;
   --up: #2ebd85; --down: #f6465d; --warn: #e8b84a; --heat: 76,141,255;
   --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace; --sans: "Archivo", "Helvetica Neue", Arial, system-ui, sans-serif; }
@@ -67,16 +67,6 @@ details.card[open] > summary { border-bottom: 1px solid var(--line); }
 .note { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
 .note b { color: var(--text); font-family: var(--mono); font-weight: 500; }
 .note .warn { color: var(--down); }
-.lightrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
-.lightrow .rating { margin: 0; }
-.lamps { display: flex; gap: 6px; padding: 6px 8px; background: #07080a; border: 1px solid var(--line); border-radius: 20px; }
-.lamp { width: 18px; height: 18px; border-radius: 50%; background: #1a1d22; }
-.lamps.sm { gap: 4px; padding: 4px 6px; } .lamps.sm .lamp { width: 12px; height: 12px; }
-.lamp.on.red { background: var(--down); box-shadow: 0 0 14px rgba(246,70,93,.6); }
-.lamp.on.yellow { background: var(--warn); box-shadow: 0 0 14px rgba(232,184,74,.6); }
-.lamp.on.green { background: var(--up); box-shadow: 0 0 14px rgba(46,189,133,.6); }
-.c-red { color: var(--down); } .c-yellow { color: var(--warn); } .c-green { color: var(--up); } .c-off, .c-wait { color: var(--faint); }
-
 .kv { margin: 0; }
 .kv div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 7px 14px; border-bottom: 1px solid var(--line); }
 .pad .kv div { padding: 7px 0; }
@@ -84,18 +74,6 @@ details.card[open] > summary { border-bottom: 1px solid var(--line); }
 .kv dt { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .kv dd { margin: 0; font-family: var(--mono); font-size: 13px; text-align: right; }
 .kv dd small { color: var(--faint); font-size: 12px; }
-.conds { display: grid; gap: 7px; padding: 10px 14px 2px; }
-.conds:empty { display: none; }
-.cond { display: grid; grid-template-columns: 8px auto 1fr; gap: 10px; align-items: baseline; font-size: 13px; color: var(--faint); }
-.cond i { width: 8px; height: 8px; border-radius: 50%; background: #2a2e35; align-self: center; }
-.cond em { font-style: normal; font-size: 12px; color: var(--faint); text-align: right; }
-.cond.was { color: var(--muted); } .cond.was i { background: #4a4f58; }
-.cond.on { color: var(--text); } .cond.on em { color: var(--muted); }
-.cond.on i { background: var(--down); box-shadow: 0 0 8px rgba(246,70,93,.8); }
-.condnote { padding: 0 14px; margin: 8px 0 10px; }
-.condnote:empty { display: none; }
-.subk { padding: 10px 14px 2px; border-top: 1px solid var(--line); font: 600 10.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
-
 .stats { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
 .stats > div { flex: 1 1 130px; padding: 8px 14px; border-right: 1px solid var(--line); }
 .stats > div:last-child { border-right: 0; }
@@ -103,8 +81,6 @@ details.card[open] > summary { border-bottom: 1px solid var(--line); }
 .stats b { font-family: var(--mono); font-weight: 500; font-size: 15px; }
 .stats small { font-family: var(--mono); color: var(--faint); font-size: 12px; margin-left: 4px; }
 .stats .poscell { flex: 2 1 260px; }
-.interval-results { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 12px; }
-.interval-results-label { color: var(--muted); font-size: 13px; margin-right: 4px; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { font-family: var(--mono); font-size: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; white-space: nowrap; color: var(--muted); }
 .chip.UP, .chip.on { color: var(--up); } .chip.DOWN, .chip.off { color: var(--down); }
@@ -183,6 +159,16 @@ header .clock { margin-left: auto; }
 .pf small { font: 11px var(--mono); color: var(--faint); }
 
 .hero { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.3fr); gap: 12px; }
+.hproj .projrow { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 2px; }
+.hproj .big { font-size: 40px; }
+.hproj .dir { margin-top: 4px; }
+.odds { text-align: right; }
+.odds span { display: block; font-size: 11px; color: var(--muted); }
+.odds b { font: 700 20px var(--mono); }
+.hproj .bar { margin: 8px 0 4px; }
+.stats .results { flex: 1.4 1 200px; }
+.stats .results .chips { margin-top: 3px; }
+.filters .tg { padding: 2px 9px; font-size: 11.5px; }
 .hc { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px 11px; min-width: 0; min-height: 128px; }
 .hlab { display: flex; justify-content: space-between; gap: 8px; font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .hlab .muted { color: var(--faint); letter-spacing: .02em; text-transform: none; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -190,16 +176,6 @@ header .clock { margin-left: auto; }
 .hsub { font: 13px var(--mono); margin-top: 4px; color: var(--text); }
 .hsub .muted { font-family: var(--sans); color: var(--muted); }
 .hsub.muted { font: 12px/1.35 var(--sans); color: var(--muted); max-height: 2.8em; overflow: hidden; }
-.sigrow { display: flex; align-items: center; gap: 16px; margin: 8px 0 4px; }
-.lamps.xl { gap: 8px; padding: 7px 10px; border-radius: 30px; } .lamps.xl .lamp { width: 30px; height: 30px; }
-.lamps.xl .lamp.on.red { box-shadow: 0 0 22px rgba(246,70,93,.75); } .lamps.xl .lamp.on.yellow { box-shadow: 0 0 22px rgba(232,184,74,.75); } .lamps.xl .lamp.on.green { box-shadow: 0 0 22px rgba(46,189,133,.75); }
-.sigword { font: 800 40px/1 var(--sans); letter-spacing: -.01em; }
-.sigcall { margin-left: auto; text-align: right; }
-.sigpct { font: 800 30px/1.1 var(--mono); }
-.hsig.s-green { border-color: rgba(46,189,133,.65); background: linear-gradient(180deg, rgba(46,189,133,.10), var(--card) 70%); }
-.hsig.s-yellow { border-color: rgba(232,184,74,.55); background: linear-gradient(180deg, rgba(232,184,74,.08), var(--card) 70%); }
-.hsig.s-red { border-color: rgba(246,70,93,.55); background: linear-gradient(180deg, rgba(246,70,93,.08), var(--card) 70%); }
-
 .pside { font: 700 14px var(--mono); letter-spacing: .04em; margin-top: 6px; }
 .pgrid { display: grid; grid-template-columns: auto auto auto 1fr; gap: 2px 20px; align-items: end; margin-top: 2px; }
 .pgrid span { display: block; font: 600 10.5px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
@@ -233,7 +209,7 @@ header .clock { margin-left: auto; }
   <div class="clock"><span class="win" id="win"></span><span class="left"><span id="gcount">--:--</span><small>left</small></span></div>
   <div class="pf" title="Cash plus open positions valued at the best bid right now"><span class="pfk">Portfolio value</span><b id="pf_total">&ndash;</b><small id="pf_detail">paste API key</small></div>
 </header>
-<div class="alert" id="alert">No fresh data from <span class="cs-site">BTC.MicahTML.com</span>. The hotkeys still work; the Greenlight panels are paused.</div>
+<div class="alert" id="alert">No fresh data from <span class="cs-site">BTC.MicahTML.com</span>. The hotkeys still work; the charts are paused.</div>
 
 <section class="hero" id="hero">
   <div class="hc hprice">
@@ -241,14 +217,14 @@ header .clock { margin-left: auto; }
     <div class="hbig" id="h_price">&ndash;</div>
     <div class="hsub"><b id="h_chg">&ndash;</b> <span class="muted">vs start</span> <span id="h_start">&ndash;</span></div>
   </div>
-  <div class="hc hsig s-off" id="h_sig">
-    <div class="hlab"><span>Greenlight signal</span><span class="muted cs-site">BTC.MicahTML.com</span></div>
-    <div class="sigrow">
-      <div class="lamps xl"><div class="lamp red" id="h_red"></div><div class="lamp yellow" id="h_yellow"></div><div class="lamp green" id="h_green"></div></div>
-      <div class="sigword"><span id="hword" class="c-off">Off</span></div>
-      <div class="sigcall"><div class="dir" id="h_call">Waiting</div><div class="sigpct" id="h_pct">--</div></div>
+  <div class="hc hproj" id="h_proj">
+    <div class="hlab"><span>Projection</span><span class="muted" id="h_conf"></span></div>
+    <div class="projrow">
+      <div><div class="dir" id="call">Waiting</div><div class="big" id="pct">--</div></div>
+      <div class="odds" title="Kalshi's bid/ask midpoint for this interval"><span>Kalshi says</span><b id="kalshi_odds">&ndash;</b></div>
     </div>
-    <div class="hsub muted" id="h_why">Waiting for the light.</div>
+    <div class="bar"><i id="barfill" style="width:50%"></i></div>
+    <div class="barlabels"><span class="up" id="lblup">&#9650; Up</span><span class="down" id="lbldown">Down &#9660;</span></div>
   </div>
   <div class="hc hpos" id="h_posbox">
     <div class="hlab"><span>Open position</span><span class="muted" id="h_posmkt"></span></div>
@@ -260,13 +236,11 @@ header .clock { margin-left: auto; }
   <section class="card chartcard">
     <h2>This interval</h2>
     <div class="stats">
-      <div><span>Start</span><b id="s_start">&ndash;</b></div>
-      <div><span>Now</span><b id="s_now">&ndash;</b><small id="s_chg"></small></div>
       <div><span>Likely finish (9 in 10)</span><b id="s_range">&ndash;</b></div>
       <div><span>Typical 1-min move</span><b id="s_vol">&ndash;</b><small id="s_volp"></small></div>
+      <div class="results"><span>Last 5 intervals</span><div class="chips" id="intervalResults"></div></div>
       <div class="poscell" id="poscell" hidden><span>Your position, if sold now</span><b id="s_pos">&ndash;</b></div>
     </div>
-    <div class="interval-results"><span class="interval-results-label">Last 5 intervals</span><span class="chips" id="intervalResults"></span></div>
     <canvas id="chart"></canvas>
     <div class="filters" id="filters"></div>
     <div class="ovol" id="ovol">
@@ -313,7 +287,7 @@ header .clock { margin-left: auto; }
       </div>
     </section>
   </div>
-  <footer>Projection, confidence, the light and the track record come from <span class="cs-site">BTC.MicahTML.com</span>, read only; this app never changes them. Confidence and the track record are measured on recent days the model was not tuned on. The light says how far to trust the call, not which way the price will go. The cone shows where the price is likely to be until the interval ends; example paths show that amount of movement and are not predictions. Not financial advice.</footer>
+  <footer>Price, projection, confidence and the track record come from <span class="cs-site">BTC.MicahTML.com</span>, read only. Kalshi prices, positions and orders come straight from Kalshi. Confidence and the track record are measured on recent days the model was not tuned on. The cone shows where the price is likely to be by the end of the interval; example paths show that much movement and are not predictions. Not financial advice.</footer>
 </div>
 
 <aside class="side">
@@ -330,37 +304,15 @@ header .clock { margin-left: auto; }
   <section class="card ordercard"><h2>Orders and refusals <span id="logsum"></span></h2><div class="pad"><div id="log"></div></div></section>
 
   <section class="card">
-    <h2>Projection</h2>
-    <div class="pad">
-      <div class="dir" id="call">Waiting</div>
-      <div class="big" id="pct">--</div>
-      <div class="bar"><i id="barfill" style="width:50%"></i></div>
-      <div class="barlabels"><span class="up" id="lblup">&#9650; Up</span><span class="down" id="lbldown">Down &#9660;</span></div>
-      <p class="note" id="algo"></p>
-      <dl class="kv">
-        <div><dt>Kalshi buy Up</dt><dd id="kalshi_up">Unavailable</dd></div>
-        <div><dt>Kalshi buy Down</dt><dd id="kalshi_down">Unavailable</dd></div>
-        <div><dt>Market odds (Up / Down)</dt><dd id="kalshi_odds">Unavailable</dd></div>
-      </dl>
-      <p class="note" id="kalshi_note">Waiting for a fresh Kalshi quote.</p>
-    </div>
-  </section>
-
-  <section class="card">
     <h2>Confidence</h2>
     <div class="pad">
       <div class="rating" id="rating">&ndash;</div>
       <div class="meter" id="meter"><i></i><i></i><i></i><i></i><i></i></div>
       <p class="note" id="track">Waiting for the first price reading.</p>
-      <div class="lightrow">
-        <div class="lamps" id="lamps"><div class="lamp red" id="l_red"></div><div class="lamp yellow" id="l_yellow"></div><div class="lamp green" id="l_green"></div></div>
-        <div class="rating c-off" id="word">Off</div>
-      </div>
-      <p class="note" id="why">Waiting for the light.</p>
     </div>
   </section>
 
-  <section class="card">
+  <section class="card" id="poscard" hidden>
     <h2>All positions</h2>
     <div class="pad">
       <div id="pos" class="poslist"><span class="none">No BTC 15m positions</span></div>
@@ -370,10 +322,7 @@ header .clock { margin-left: auto; }
   </section>
 
   <section class="card">
-    <h2>Conditions</h2>
-    <div class="conds" id="l_conds"></div>
-    <p class="note condnote" id="l_condnote"></p>
-    <div class="subk">Model readings</div>
+    <h2>Model readings</h2>
     <dl class="kv">
       <div><dt>Swing level</dt><dd id="s_swing">&ndash;</dd></div>
       <div><dt>Lead</dt><dd id="s_lead">&ndash;</dd></div>
@@ -406,7 +355,7 @@ header .clock { margin-left: auto; }
 
 <script>
 let count = 1, armed = false, market = null, busy = false;
-// Bitcoin / Ethereum switch: which Kalshi 15-minute series and which Greenlight site the whole app follows.
+// Bitcoin / Ethereum switch: which Kalshi 15-minute series and which chart site the whole app follows.
 const COINS = { btc: { sym: 'BTC', name: 'Bitcoin', site: 'BTC.MicahTML.com' }, eth: { sym: 'ETH', name: 'Ethereum', site: 'ETH.MicahTML.com' } };
 let COIN = (() => { try { const s = localStorage.getItem('coin'); return COINS[s] ? s : 'btc'; } catch (e) { return 'btc'; } })();
 const CN = () => COINS[COIN];
@@ -524,7 +473,7 @@ loadCfg().then(refresh); setInterval(refresh, 2000);
 
 <script>
 // ---------------------------------------------------------------------------------------------------------------
-// Greenlight panels, copied from BTC.MicahTML.com. Display only: nothing here places, changes or cancels an order,
+// Chart and model panels, fed by BTC.MicahTML.com. Display only: nothing here places, changes or cancels an order,
 // and the hotkeys and arming above work the same whether or not the site answers.
 // ---------------------------------------------------------------------------------------------------------------
 let POS = [], FILLS = [], POS_ERR = null;
@@ -536,9 +485,8 @@ const LABEL_BG = 'rgba(9,10,12,.85)';
 const NPATH = 10;
 let WARMUP = 300;
 const BUCKETS = ['50–60%', '60–70%', '70–80%', '80–90%', '90%+'], MIDS = [0.55, 0.65, 0.75, 0.85, 0.95];
-const LIGHT_WORD = { red: 'Red', yellow: 'Yellow', green: 'Green', wait: 'Waiting' };
 
-let D = null, LT = null, CD = null, OV = null, HV = null, lastOk = 0, yr = null, W = null, wKey = null, heatKey = null;
+let D = null, CD = null, OV = null, HV = null, lastOk = 0, yr = null, W = null, wKey = null, heatKey = null;
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const money = (p, d = 2) => p.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -632,58 +580,19 @@ function model() {
   kv($('tune'), rows);
 }
 
+// Kalshi's quote for the interval on the chart: live from the feed when it is up, else the last REST read.
 function kalshiQuote() {
-  if (FEED === 'live' && LQ && market && LQ.ticker === market.ticker && D && Math.abs(Date.parse(market.close_time) / 1000 - D.end) < 5) {
-    const bid = Number(market.yes_bid_dollars), ask = Number(market.yes_ask_dollars);
-    if (0 < bid && bid < ask && ask < 1) return { q: { bid, ask, start: D.start, t: (LQ.ts || Date.now()) / 1000 }, age: 0, live: true };
-  }
-  const N = LT && LT.d && LT.d.now, q = N && N.kalshi;
-  const age = q ? Date.now() / 1000 - q.t : Infinity;
-  const fresh = D && q && q.start === D.start && age >= -2 && age <= 12 && Date.now() - LT.at < 20000;
-  const valid = fresh && Number.isFinite(q.bid) && Number.isFinite(q.ask) && 0 < q.bid && q.bid < q.ask && q.ask < 1;
-  return valid ? { q, age } : null;
+  if (!market || !D || Math.abs(Date.parse(market.close_time) / 1000 - D.end) >= 5) return null;
+  const bid = Number(market.yes_bid_dollars), ask = Number(market.yes_ask_dollars);
+  if (!(0 < bid && bid < ask && ask < 1)) return null;
+  return { q: { bid, ask, start: D.start }, live: FEED === 'live' };
 }
 function kalshiCard() {
-  const K = kalshiQuote();
-  $('kalshi_up').textContent = K ? cents(K.q.ask) : 'Unavailable';
-  $('kalshi_down').textContent = K ? cents(1 - K.q.bid) : 'Unavailable';
-  const mid = K ? (K.q.bid + K.q.ask) / 2 : null;
-  $('kalshi_odds').textContent = K ? `${(mid * 100).toFixed(1)}% / ${((1 - mid) * 100).toFixed(1)}%` : 'Unavailable';
-  $('kalshi_note').textContent = K
-    ? `Buy prices are best asks, before fees. Market odds use the bid/ask midpoint. ${K.live ? 'Live from Kalshi feed.' : 'Updated ' + Math.max(0, Math.floor(K.age)) + 's ago.'} Kalshi prices gate the light’s green signal.`
-    : 'No fresh two-sided Kalshi quote for this interval from the light’s market feed.';
-}
-function conds(N, live) {
-  const info = (LT && LT.d && LT.d.flag_info) || {}, box = $('l_conds'), note = $('l_condnote');
-  const act = live ? (N.active || []) : [], seen = live ? (N.flags || {}) : {};
-  box.textContent = '';
-  for (const k of Object.keys(info)) {
-    const lit = act.includes(k), was = !lit && seen[k], row = el('div', 'cond' + (lit ? ' on ' + info[k][1] : was ? ' was' : ''));
-    row.title = info[k][2] || '';
-    row.append(el('i'), el('span', null, info[k][0]));
-    if (seen[k]) row.append(el('em', null, seen[k]));
-    box.append(row);
-  }
-  note.textContent = !Object.keys(info).length ? '' : !live ? 'The light is off, so these are not being checked.'
-    : (N.stops || []).length ? 'A safety stop is on: no new bets until it clears.'
-    : act.length ? 'The light is holding back because of the conditions lit above.'
-    : N.color === 'yellow' || N.color === 'red' ? 'None of these conditions is on: the reason is above.' : 'Nothing is holding the light back right now.';
-}
-function light() {
-  const N = LT && LT.d && LT.d.now, st = D && D.start;
-  const on = N && N.color && Date.now() - LT.at < 20000 && (N.start == null || N.start === st);
-  const color = on ? N.color : null, why = $('why');
-  for (const k of ['red', 'yellow', 'green']) { $('l_' + k).classList.toggle('on', color === k); $('h_' + k).classList.toggle('on', color === k); }
-  $('word').textContent = $('hword').textContent = color ? LIGHT_WORD[color] : 'Off';
-  $('word').className = 'rating c-' + (color || 'off'); $('hword').className = 'c-' + (color || 'off');
-  why.textContent = '';
-  conds(N, on);
-  if (!on) { why.append('The light is off or not reachable on ' + CN().site + '.'); return; }
-  const E = LT.d.engine && LT.d.engine !== 'v1.0' ? LT.d.engine : null;
-  why.append(el('b', null, E ? `Light (engine ${E}): ` : 'Light: '), N.reason + (color === 'wait' && N.wait ? `. Calls start in ${mmss(N.wait)}.` : '.'));
-  const g = LT.d.board && LT.d.board.colors && LT.d.board.colors.green, V = LT.d.version;
-  if (g && g.n) why.append(' Green has been right ', el('b', null, Math.round(g.right * 100) + '%'), ` of the time over ${g.blocks} intervals.`);
-  else if (V && V.hold && V.hold.green) why.append(' On unseen history, green was right ', el('b', null, Math.round(V.hold.green.right * 100) + '%'), ' of the time.');
+  const K = kalshiQuote(), o = $('kalshi_odds');
+  if (!K) { o.textContent = '\u2013'; o.className = ''; return; }
+  const mid = (K.q.bid + K.q.ask) / 2, up = mid >= 0.5;
+  o.textContent = (up ? '▲ Up ' : '▼ Down ') + Math.round((up ? mid : 1 - mid) * 100) + '%';
+  o.className = up ? 'up' : 'down';
 }
 
 // ---- your positions: entry, cost, what selling now at the best bid would bring, and the profit or loss
@@ -714,6 +623,7 @@ function renderPositions() {
     if (x.fills.length) row.append(el('em', null, 'in at ' + x.fills.map(f => clockS(f.t) + ' ' + cents(x.yes ? f.yes : f.no) + (f.count > 1 ? ' ×' + f.count : '')).join(', ')));
     box.append(row);
   }
+  $('poscard').hidden = list.length <= 2;
   const live = list.filter(x => x.pl != null);
   if (list.length > 1) {
     const stake = list.reduce((s, x) => s + x.cost, 0), now = live.reduce((s, x) => s + x.pl, 0);
@@ -737,8 +647,6 @@ function update() {
   $('root').classList.toggle('stale', Date.now() - lastOk > 8000);
   const ab = $('armbadge'); ab.textContent = armed ? 'ARMED' : 'DISARMED'; ab.classList.toggle('on', armed);
   kalshiCard();
-  light();
-  $('algo').textContent = D ? 'The ' + CN().site + ' model, read live.' : '';
   model();
   if (D && D.recording) { const sc = $('sources'); sc.textContent = '';
     for (const [k, v] of Object.entries(D.recording)) sc.append(el('span', 'chip ' + (v ? 'on' : 'off'), k + (v ? ' ✓' : ' ✗'))); }
@@ -782,6 +690,7 @@ function update() {
     }
   } else tr.append('Not measured yet: the model has not been retrained on ' + CN().site + '.');
   $('rating').textContent = name;
+  $('h_conf').textContent = early || !D.learn ? '' : 'confidence: ' + name.toLowerCase();
   [...$('meter').children].forEach((e, i) => e.classList.toggle('on', i < bars));
   heat(Lr, m, early ? -1 : bk);
 
@@ -796,11 +705,9 @@ function update() {
   $('tiltrow').hidden = !hasTilt || early; if (hasTilt) $('s_tilt').textContent = adj((p - pNoTilt) * 100);
   $('confrow').hidden = !hasSwing || early;
   if (hasSwing) { const d = (conf - Math.max(pNoSwing, 1 - pNoSwing)) * 100; $('s_conf').textContent = Math.abs(d) < 0.05 ? 'none right now' : `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} pts confidence`; }
-  $('s_start').textContent = (D.exact ? '' : '~') + money(S);
   $('basisrow').hidden = !D.start_source;
   if (D.start_source) { const b = D.basis || 0, sb = $('s_basis'); sb.textContent = (D.start_source === 'contract' ? 'Kalshi contract target ' : 'estimate of the target ');
     sb.append(el('small', null, Math.abs(b) < 0.005 ? 'price not shifted' : `price shifted ${b > 0 ? '+' : '−'}$${money(Math.abs(b))} to track its index`)); }
-  $('s_now').textContent = money(P); $('s_chg').textContent = `${gap >= 0 ? '+' : ''}${(100 * (P / S - 1)).toFixed(3)}%`;
   $('s_range').textContent = early ? '–' : `${money(P * Math.exp(mu - 1.645 * spread), 0)} – ${money(P * Math.exp(mu + 1.645 * spread), 0)}`;
   $('s_vol').textContent = `±$${money(P * st.sg, 0)}`; $('s_volp').textContent = `${(st.sg * 100).toFixed(3)}%`;
 
@@ -826,14 +733,17 @@ function showIntervalResults(current, results) {
 }
 
 // ---- chart layers (remembered in this app)
-const LAYERS = [['c_price', 'Price'], ['c_avg', '60s average (Kalshi settles on this)'], ['c_start', 'Start'], ['c_cone', 'Likely range (50% / 90%)'],
-  ['c_paths', 'Example paths'], ['c_light', 'Light colour'], ['c_heat', 'Orders so far'], ['c_ahead', 'Resting now'], ['c_bars', 'Size at each price'],
-  ['c_walls', 'Largest orders'], ['c_volume', 'Trade volume'], ['c_mine', 'My entries'], ['c_grid', 'Grid']];
-const F = {}; LAYERS.forEach(([k]) => F[k] = true);
+const LAYERS = [['c_price', 'Price', 'Price so far'], ['c_avg', '60s avg', 'The 60-second average Kalshi settles on'],
+  ['c_start', 'Start', 'Start price of the interval'], ['c_cone', 'Range', 'Likely range to the end (50% and 90%)'],
+  ['c_paths', 'Paths', 'Example paths: that much movement, not predictions'], ['c_heat', 'Book', 'Resting orders so far this interval'],
+  ['c_ahead', 'Book now', 'Resting orders right now, carried forward'], ['c_bars', 'Depth', 'Size resting at each price'],
+  ['c_walls', 'Big orders', 'Largest resting orders'], ['c_volume', 'Volume', 'Trade volume'], ['c_mine', 'My entries', 'Your fills on this market'],
+  ['c_grid', 'Grid', 'Grid lines']];
+const F = {}; LAYERS.forEach(([k]) => F[k] = k !== 'c_paths'); // paths start off: busy, and not a prediction
 try { const s = JSON.parse(localStorage.getItem('gl_layers') || '{}'); for (const k in F) if (typeof s[k] === 'boolean') F[k] = s[k]; } catch (e) { /* defaults */ }
 function layerButtons() {
   const bar = $('filters'); bar.textContent = ''; bar.append(el('span', 'grp', 'Chart'));
-  for (const [k, label] of LAYERS) { const b = el('button', 'tg', label); b.type = 'button'; b.tabIndex = -1; b.dataset.k = k; b.setAttribute('aria-pressed', String(F[k])); bar.append(b); }
+  for (const [k, label, tip] of LAYERS) { const b = el('button', 'tg', label); b.title = tip; b.type = 'button'; b.tabIndex = -1; b.dataset.k = k; b.setAttribute('aria-pressed', String(F[k])); bar.append(b); }
 }
 $('filters').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -886,7 +796,7 @@ function draw(st) {
     g.textAlign = k === 0 ? 'left' : k === 15 ? 'right' : 'center'; g.fillText(clock(t0 + k * 60), x, T + ph + 10);
   }
 
-  // resting orders (from the light's order book)
+  // resting orders (order book over this interval)
   if (last && (F.c_heat || F.c_ahead || F.c_bars)) {
     const vlo = yr.lo, vhi = yr.hi, bh = Math.max(1, ph * bin / (vhi - vlo));
     const seen = last[3].filter((v, k) => v > 0 && last[2] + k * bin + bin > vlo && last[2] + k * bin < vhi).sort((a, b) => a - b);
@@ -965,15 +875,6 @@ function draw(st) {
     tk.forEach(([t, p], i) => { sum += p; while (tk[j][0] < t - 60) { sum -= tk[j][1]; j++; } AVGP = sum / (i - j + 1); i ? g.lineTo(X(t), Y(AVGP)) : g.moveTo(X(t), Y(AVGP)); });
     g.strokeStyle = BG; g.lineWidth = 4.5; g.stroke(); g.strokeStyle = WARN; g.lineWidth = 2; g.stroke();
   }
-  // the light's colour over time
-  if (F.c_light && BK) {
-    const Ls = BK.lights || [];
-    for (let i = 0; i < Ls.length; i++) {
-      const xa = X(Ls[i][0]), xb = i + 1 < Ls.length ? X(Ls[i + 1][0]) : xN;
-      g.fillStyle = Ls[i][1] === 'wait' ? 'rgba(255,255,255,.12)' : Ls[i][1] === 'green' ? UP : Ls[i][1] === 'red' ? DN : WARN;
-      g.fillRect(xa, T + ph + 2, Math.max(1, xb - xa + 0.5), 4);
-    }
-  }
   // largest resting orders
   if (F.c_walls && BK && BK.walls) {
     const walls = [...BK.walls.b.map(x => [...x, UP]), ...BK.walls.a.map(x => [...x, DN])], used = [];
@@ -988,7 +889,7 @@ function draw(st) {
     }
     g.textAlign = 'left';
   }
-  // where you bought in (your Kalshi fills in this market), drawn as Greenlight's dashboard draws bets
+  // where you bought in (your Kalshi fills in this market), marked where each fill happened
   const mine = market ? POS.filter(p => p.ticker === market.ticker).map(posInfo) : [];
   if (F.c_mine && mine.length) {
     const at = t => { let best = null; for (const q of D.ticks) if (!best || Math.abs(q[0] - t) < Math.abs(best[0] - t)) best = q; return best ? best[1] : P; };
@@ -1121,7 +1022,6 @@ async function side(what, keep) {
 }
 layerButtons();
 poll();
-side('light', v => { LT = v; });
 side('chart', v => { CD = v; });
 side('ovol', v => { OV = v; renderOV(); });
 side('volume', v => { HV = v; });
@@ -1132,7 +1032,7 @@ addEventListener('resize', update);
 
 <script>
 // ---------------------------------------------------------------------------------------------------------------
-// Live-trading layout: the hero row (BTC price, Greenlight signal, open position), portfolio value in the corner,
+// Live-trading layout: the hero row (price, projection, open position), portfolio value in the corner,
 // and the hotkey bar. Display only: reads what the scripts above already have; never places or changes an order.
 // ---------------------------------------------------------------------------------------------------------------
 let KEY = null;
@@ -1148,20 +1048,8 @@ function heroPrice() {
     const g = P - S;
     hc.textContent = (g >= 0 ? '+' : '−') + '$' + money(Math.abs(g)) + ' (' + (g >= 0 ? '+' : '−') + Math.abs(100 * (P / S - 1)).toFixed(3) + '%)';
     hc.className = g >= 0 ? 'up' : 'down';
-    $('h_start').textContent = '$' + money(S);
+    $('h_start').textContent = (D.exact ? '$' : '~$') + money(S);
   } else { hc.textContent = DASH; hc.className = ''; $('h_start').textContent = DASH; }
-}
-function heroSignal() {
-  const N = LT && LT.d && LT.d.now, st = D && D.start;
-  const on = N && N.color && Date.now() - LT.at < 20000 && (N.start == null || N.start === st);
-  const color = on ? N.color : 'off';
-  $('h_sig').className = 'hc hsig s-' + color;
-  $('h_why').textContent = on ? (N.reason || '') + (color === 'wait' && N.wait ? '. Calls start in ' + mmss(N.wait) : '')
-                              : 'The light is off or not reachable on ' + CN().site + '.';
-  const call = $('call'), pct = $('pct');
-  $('h_call').textContent = call.textContent; $('h_call').className = call.className;
-  $('h_pct').textContent = pct.textContent;
-  $('h_pct').className = 'sigpct' + (pct.classList.contains('up') ? ' up' : pct.classList.contains('down') ? ' down' : '');
 }
 function posBlock(x) {
   const d = el('div', 'pblk');
@@ -1207,7 +1095,7 @@ function heroPortfolio(info) {
 }
 function hero() {
   try {
-    heroPrice(); heroSignal(); heroPortfolio(heroPosition());
+    heroPrice(); heroPortfolio(heroPosition());
     $('hotbar').classList.toggle('armed', armed);
   } catch (e) { console.error('hero', e && e.message); }
 }
@@ -1229,11 +1117,11 @@ function setCoin(c) {
   setArmed(false);
   COIN = c; try { localStorage.setItem('coin', c); } catch (e) { /* not remembered */ }
   market = null; LQ = null; POS = []; FILLS = []; POS_ERR = null;
-  D = null; LT = null; CD = null; OV = null; HV = null; yr = null; heatKey = null; intervalResultsKey = ''; lastOk = 0;
+  D = null; CD = null; OV = null; HV = null; yr = null; heatKey = null; intervalResultsKey = ''; lastOk = 0;
   $('mkt').textContent = 'Loading...'; $('yes').textContent = '-'; $('no').textContent = '-'; $('status').textContent = 'connecting';
   // blank every number from the old coin until the new coin's first reading arrives
-  ['s_start', 's_now', 's_range', 's_vol', 'h_price', 'h_start', 'h_chg', 'rating', 's_swing', 's_lead', 's_typ'].forEach(id => { $(id).textContent = '\u2013'; });
-  ['s_chg', 's_volp', 'intervalResults', 'recent'].forEach(id => { $(id).textContent = ''; });
+  ['s_range', 's_vol', 'h_price', 'h_start', 'h_chg', 'rating', 's_swing', 's_lead', 's_typ'].forEach(id => { $(id).textContent = '\u2013'; });
+  ['s_volp', 'intervalResults', 'recent', 'h_conf', 'kalshi_odds'].forEach(id => { $(id).textContent = ''; });
   $('call').textContent = 'Waiting'; $('call').className = 'dir'; $('pct').textContent = '--'; $('pct').className = 'big';
   $('barfill').style.width = '50%'; $('track').textContent = 'Waiting for the first price reading.';
   [...$('meter').children].forEach(e => e.classList.remove('on'));

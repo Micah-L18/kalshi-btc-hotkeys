@@ -21,12 +21,10 @@ const HOSTS = {
   demo: 'https://external-api.demo.kalshi.co'
 };
 const API = '/trade-api/v2';
-// Greenlight panels: read-only public feeds from the BTC.MicahTML.com page (the same ones that page polls).
-const GL = 'https://btc.micahtml.com';
+// Chart and model data: read-only public feeds from BTC.MicahTML.com / ETH.MicahTML.com.
 const GL_FEEDS = {
   data: '/data',                              // price path, start price, model readings, track record
-  light: '/engine-light/data',                // the light, its conditions, Kalshi quote
-  chart: '/testing-2/chart',                  // order book over this interval, largest orders, light colours
+  chart: '/testing-2/chart',                  // order book over this interval, largest orders
   ovol: '/order-volume?secs=60&near=50',      // order volume totals
   volume: '/history?secs=900&volume=only'     // trade volume bars
 };
@@ -297,7 +295,7 @@ ipcMain.handle('refresh', async (e, coin) => {
   return out;
 });
 
-// Greenlight feeds, fetched here so the page's content security policy can stay 'self' only.
+// Chart and model feeds, fetched here so the page's content security policy can stay 'self' only.
 ipcMain.handle('gl', async (e, what, coin) => {
   const host = COINS[coinOf(coin)].gl;
   const p = GL_FEEDS[what];
