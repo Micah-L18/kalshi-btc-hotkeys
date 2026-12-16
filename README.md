@@ -2,8 +2,14 @@
 
 Minimal Electron app for betting on Kalshi's 15-minute Bitcoin up-or-down markets (series `KXBTC15M`) and Ethereum ones (series `KXETH15M`) with the keyboard.
 
+The screen shows, for the coin you pick: the price against the interval's start, the model's projection next to
+Kalshi's own odds, your open position and profit or loss, a chart of this interval (price, likely range, order book,
+largest orders, trade volume, your entries), order volume, and a track record of how often the projection was right.
+Chart and model data come read-only from BTC.MicahTML.com or ETH.MicahTML.com; prices, positions and orders come
+straight from Kalshi.
+
 The Bitcoin / Ethereum switch at the top picks the coin. Everything follows it: the Kalshi market and live prices,
-the Greenlight panels (BTC.MicahTML.com or ETH.MicahTML.com), positions, the hotkeys and X-to-close.
+the charts, positions, the hotkeys and X-to-close.
 Switching always disarms. The app remembers the last coin.
 
 Works on Windows, Linux and macOS.
