@@ -1,6 +1,6 @@
 {
   "name": "kalshi-btc-hotkeys",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Minimal Electron app to bet Bitcoin up/down on Kalshi 15-minute markets with hotkeys",
   "main": "main.js",
   "private": true,
