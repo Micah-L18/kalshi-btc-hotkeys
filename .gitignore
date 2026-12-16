@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+
+# secrets and local settings
+.env
+.env.*
+*.pem
+*.key
+*.p12
+config.json
+secrets*
+
+# backup copies of old files
+*.bak
+*.bak-*
+*.orig
+
+# build output, logs, OS files
+dist/
+out/
+*.log
+npm-debug.log*
+.DS_Store

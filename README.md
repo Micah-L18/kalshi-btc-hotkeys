@@ -1,0 +1,58 @@
+# Kalshi BTC Hotkeys
+
+Minimal Electron app for betting on Kalshi's 15-minute Bitcoin up-or-down markets (series `KXBTC15M`) and Ethereum ones (series `KXETH15M`) with the keyboard.
+
+The Bitcoin / Ethereum switch at the top picks the coin. Everything follows it: the Kalshi market and live prices,
+the Greenlight panels (BTC.MicahTML.com or ETH.MicahTML.com), positions, the hotkeys and X-to-close.
+Switching always disarms. The app remembers the last coin.
+
+## Start
+
+    npm install   # first time only
+    npm start
+
+## Setup
+
+1. Create an API key on Kalshi (Account -> API keys). Save the Key ID and the private key file.
+2. Open "API key setup", paste the Key ID and the full private key PEM, choose Production or Demo, click Save.
+   Keys are stored only on this machine in Electron's userData folder (`~/.config/kalshi-btc-hotkeys/config.json`),
+   the private key encrypted with the OS keyring when available. RSA (RSA-PSS SHA-256) and Ed25519 keys both work.
+
+## Hotkeys
+
+| Key        | Action                                        |
+|------------|-----------------------------------------------|
+| A          | Arm / disarm trading (starts DISARMED)        |
+| Esc        | Disarm                                        |
+| Arrow Up   | Buy UP (YES) on the current market            |
+| Arrow Down | Buy DOWN (NO) on the current market           |
+| 1-9        | Set contract count                            |
+
+Hotkeys are ignored while typing in a text field. Click the page background first.
+
+## How orders work
+
+- The market is the open KXBTC15M market closing soonest; it rolls to the next one automatically.
+- Orders are immediate-or-cancel limit orders at the current best ask (POST /trade-api/v2/portfolio/events/orders).
+  UP = `side: bid` at the YES ask; DOWN = `side: ask` at 1 - NO ask (i.e. buying NO). Nothing is left resting;
+  if the price moved, you may get a partial or zero fill, shown in the Orders log.
+- Shows market, YES/NO asks, countdown, balance and positions for the coin on screen.
+- Kalshi requests are kept light to avoid 429 errors: prices come from the WebSocket feed when it is live (market
+  re-read every 15s), or from polling every 3s when it is not; balance and positions every 5s, sooner after a fill;
+  fills only when positions change. Only the coin on screen is polled. On a 429 the app waits out Retry-After
+  (or a doubling backoff up to 60s) before asking again.
+
+Real money in Production mode. Use Demo (demo.kalshi.co keys) to try it first.
+
+## Settings (button in the header)
+- Remap every hotkey (Buy Up, Buy Down, Close, Arm/disarm, Disarm, the nine contract presets, custom actions) to any key. A key can only do one thing; the panel refuses duplicates.
+- Contracts: what each preset key sets (1 to 500 per order) and the contracts at start (default 1).
+- Custom actions: sell a percent of the position (default: Sell half on H), sell a number of contracts, buy Up/Down a fixed number, close all. Sells are reduce-only, immediate-or-cancel, current market of the coin on screen only.
+- Auto cash-out: off by default. When on, fires only while armed and only on the chosen coin while it is on screen; closes the current position once when "if sold now" profit reaches the set dollar amount.
+- Opening, saving or resetting settings disarms; hotkeys are off while the panel is open; typing in any field never triggers a hotkey. Saved in the app's local storage; "Reset to defaults" restores the original keys.
+
+## Keys and privacy
+
+No API keys are included in this repository. Each user enters their own Kalshi Key ID and private key in the app;
+they are saved only on that machine (outside this folder) and are never committed. Do not add `.env`, `*.pem`
+or `config.json` files to the repo; `.gitignore` excludes them.

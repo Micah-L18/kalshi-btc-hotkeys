@@ -1,0 +1,11 @@
+const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('api', {
+  getConfig: () => ipcRenderer.invoke('getConfig'),
+  setConfig: (c) => ipcRenderer.invoke('setConfig', c),
+  refresh: (coin) => ipcRenderer.invoke('refresh', coin),
+  bet: (dir, count, coin) => ipcRenderer.invoke('bet', { dir, count, coin }),
+  gl: (what, coin) => ipcRenderer.invoke('gl', what, coin),
+  closeAll: (coin, opts) => ipcRenderer.invoke('closeAll', coin, opts),
+  feedState: () => ipcRenderer.invoke('feedState'),
+  on: (ch, fn) => { if (['quote', 'feed', 'account'].includes(ch)) ipcRenderer.on(ch, (e, v) => fn(v)); }
+});

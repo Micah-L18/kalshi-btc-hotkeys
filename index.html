@@ -1,0 +1,1536 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Kalshi BTC Hotkeys</title>
+<style>
+/* Colours and type from the Greenlight page (BTC.MicahTML.com) */
+:root { --bg: #090a0c; --card: #101216; --line: #1e2229; --grid: #16191e; --text: #eef0f3; --muted: #868d9a; --faint: #565c67;
+  --up: #2ebd85; --down: #f6465d; --warn: #e8b84a; --heat: 76,141,255;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace; --sans: "Archivo", "Helvetica Neue", Arial, system-ui, sans-serif; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); overflow: hidden; }
+.page { height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto minmax(0, 1fr); gap: 10px 12px; padding: 0 12px 10px; }
+
+header { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.brand .src { font-weight: 400; color: var(--muted); letter-spacing: .02em; text-transform: none; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--up); box-shadow: 0 0 0 3px rgba(46,189,133,.18); }
+.stale .dot { background: var(--down); box-shadow: 0 0 0 3px rgba(246,70,93,.18); }
+.tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 8px; background: #14171c; border: 1px solid var(--line); }
+.tabs button { border: 0; background: none; color: var(--muted); padding: 5px 12px; }
+.tabs button.on { background: #222730; color: var(--text); }
+.coinsw button.on { background: rgba(232,184,74,.16); color: var(--warn); }
+.hlight { display: flex; align-items: center; gap: 8px; margin-left: auto; font-weight: 700; }
+.armbadge { font: 700 12px var(--mono); letter-spacing: .08em; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line); color: var(--muted); }
+.armbadge.on { color: #fff; background: #a00; border-color: #f44; }
+.clock { display: flex; align-items: baseline; gap: 14px; font-family: var(--mono); white-space: nowrap; }
+.clock .win { color: var(--muted); font-size: 13px; }
+.clock .left { font-size: 22px; font-weight: 700; }
+.clock .left small { font-family: var(--sans); font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+@keyframes last20 { 0%, 49.9% { color: var(--down); } 50%, 100% { color: var(--text); } }
+.clock #gcount.last20 { animation: last20 1s linear infinite; }
+.alert { display: none; position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 9; background: rgba(40,12,16,.95);
+  border: 1px solid rgba(246,70,93,.5); color: var(--down); padding: 7px 12px; border-radius: 6px; font-size: 13px; }
+.stale .alert { display: block; }
+
+.main { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; min-height: 0; }
+.side { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.16) transparent; padding-right: 2px; }
+.lower { grid-column: 1; grid-row: 2; display: none; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: start; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.page[data-tab="record"] .main { display: none; }
+.page[data-tab="record"] .lower { display: grid; }
+.stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; flex: none; }
+.card > h2, .card > summary { margin: 0; padding: 9px 14px; border-bottom: 1px solid var(--line); font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.card > summary { cursor: pointer; list-style: none; border-bottom: 0; }
+details.card[open] > summary { border-bottom: 1px solid var(--line); }
+.pad { padding: 10px 14px; }
+.chartcard { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.chartcard canvas { display: block; width: 100%; flex: 1 1 0; height: 0; min-height: 220px; }
+
+.dir { font: 600 13px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.dir.up { color: var(--up); } .dir.down { color: var(--down); }
+.big { font: 800 50px/1.05 var(--sans); letter-spacing: -.03em; margin-top: 2px; }
+.big sup { font-size: .4em; vertical-align: top; margin-left: 2px; position: relative; top: .3em; }
+.big.up { color: var(--up); } .big.down { color: var(--down); }
+.bar { display: flex; height: 8px; margin: 10px 0 6px; background: var(--down); border-radius: 4px; overflow: hidden; }
+.bar i { display: block; background: var(--up); transition: width .4s ease; border-right: 2px solid var(--card); }
+.barlabels { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; }
+.up { color: var(--up); } .down { color: var(--down); } .muted { color: var(--muted); }
+.rating { font-size: 26px; font-weight: 800; line-height: 1.1; margin: 2px 0 8px; }
+.meter { display: flex; gap: 4px; }
+.meter i { flex: 1; height: 8px; border-radius: 2px; background: #23272f; }
+.meter i.on { background: var(--text); }
+.note { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
+.note b { color: var(--text); font-family: var(--mono); font-weight: 500; }
+.note .warn { color: var(--down); }
+.lightrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.lightrow .rating { margin: 0; }
+.lamps { display: flex; gap: 6px; padding: 6px 8px; background: #07080a; border: 1px solid var(--line); border-radius: 20px; }
+.lamp { width: 18px; height: 18px; border-radius: 50%; background: #1a1d22; }
+.lamps.sm { gap: 4px; padding: 4px 6px; } .lamps.sm .lamp { width: 12px; height: 12px; }
+.lamp.on.red { background: var(--down); box-shadow: 0 0 14px rgba(246,70,93,.6); }
+.lamp.on.yellow { background: var(--warn); box-shadow: 0 0 14px rgba(232,184,74,.6); }
+.lamp.on.green { background: var(--up); box-shadow: 0 0 14px rgba(46,189,133,.6); }
+.c-red { color: var(--down); } .c-yellow { color: var(--warn); } .c-green { color: var(--up); } .c-off, .c-wait { color: var(--faint); }
+
+.kv { margin: 0; }
+.kv div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 7px 14px; border-bottom: 1px solid var(--line); }
+.pad .kv div { padding: 7px 0; }
+.kv div:last-child { border-bottom: 0; }
+.kv dt { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.kv dd { margin: 0; font-family: var(--mono); font-size: 13px; text-align: right; }
+.kv dd small { color: var(--faint); font-size: 12px; }
+.conds { display: grid; gap: 7px; padding: 10px 14px 2px; }
+.conds:empty { display: none; }
+.cond { display: grid; grid-template-columns: 8px auto 1fr; gap: 10px; align-items: baseline; font-size: 13px; color: var(--faint); }
+.cond i { width: 8px; height: 8px; border-radius: 50%; background: #2a2e35; align-self: center; }
+.cond em { font-style: normal; font-size: 12px; color: var(--faint); text-align: right; }
+.cond.was { color: var(--muted); } .cond.was i { background: #4a4f58; }
+.cond.on { color: var(--text); } .cond.on em { color: var(--muted); }
+.cond.on i { background: var(--down); box-shadow: 0 0 8px rgba(246,70,93,.8); }
+.condnote { padding: 0 14px; margin: 8px 0 10px; }
+.condnote:empty { display: none; }
+.subk { padding: 10px 14px 2px; border-top: 1px solid var(--line); font: 600 10.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+
+.stats { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.stats > div { flex: 1 1 130px; padding: 8px 14px; border-right: 1px solid var(--line); }
+.stats > div:last-child { border-right: 0; }
+.stats span { display: block; color: var(--muted); font-size: 12px; }
+.stats b { font-family: var(--mono); font-weight: 500; font-size: 15px; }
+.stats small { font-family: var(--mono); color: var(--faint); font-size: 12px; margin-left: 4px; }
+.stats .poscell { flex: 2 1 260px; }
+.interval-results { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 12px; }
+.interval-results-label { color: var(--muted); font-size: 13px; margin-right: 4px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-family: var(--mono); font-size: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; white-space: nowrap; color: var(--muted); }
+.chip.UP, .chip.on { color: var(--up); } .chip.DOWN, .chip.off { color: var(--down); }
+.sub { color: var(--muted); font-size: 12px; margin: 10px 0 6px; }
+
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 8px 14px; border-top: 1px solid var(--line); }
+.filters .grp { color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; margin-right: 4px; }
+.tg { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid #2c323c; background: #1a1e25; color: var(--text); font: 500 12px var(--sans); letter-spacing: 0; cursor: pointer; }
+.tg[aria-pressed="false"] { background: none; border-color: var(--line); color: var(--faint); }
+
+.ovol { padding: 8px 14px 10px; border-top: 1px solid var(--line); }
+.ovh { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.ovh small { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--faint); }
+.ovg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.ov .ovk { color: var(--muted); font-size: 12px; }
+.ov .ovn { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; font: 500 14px var(--mono); white-space: nowrap; }
+.ov .ovbar { display: flex; height: 6px; margin: 4px 0 3px; background: var(--down); }
+.ov .ovbar i { display: block; width: 50%; background: var(--up); border-right: 2px solid var(--card); }
+.ov .ovs { min-height: 1.45em; color: var(--faint); font-size: 12px; }
+.ov.miss .ovn span { color: var(--faint); } .ov.miss .ovbar { background: var(--line); } .ov.miss .ovbar i { display: none; }
+
+table.heat { width: 100%; border-collapse: separate; border-spacing: 2px; font-family: var(--mono); font-size: 11px; }
+table.heat th { font-weight: 400; color: var(--faint); padding: 2px 4px; text-align: center; }
+table.heat th.m { text-align: right; padding-right: 8px; white-space: nowrap; }
+table.heat td { text-align: center; padding: 3px 0; border-radius: 3px; border: 1px solid transparent; }
+table.heat td.thin { color: var(--faint); }
+table.heat td.over { box-shadow: inset 0 -2px 0 var(--down); }
+table.heat td.cur { border-color: var(--text); }
+.key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.key .ramp { width: 110px; height: 10px; border-radius: 2px; background: linear-gradient(90deg, rgba(var(--heat), .06), rgba(var(--heat), .56)); }
+.key .sw { width: 22px; height: 12px; border-radius: 3px; background: rgba(var(--heat), .3); border: 1px solid transparent; }
+.key .sw.cur { border-color: var(--text); } .key .sw.over { box-shadow: inset 0 -2px 0 var(--down); } .key .sw.thin { background: none; border-color: var(--line); }
+footer { color: var(--faint); font-size: 12px; grid-column: 1 / -1; }
+
+button { font: 600 12px var(--sans); letter-spacing: .04em; color: var(--text); background: #1a1e25; border: 1px solid #2c323c; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { background: #222730; border-color: #3a414d; }
+input, textarea, select { background: #14171c; color: var(--text); border: 1px solid #2c323c; border-radius: 6px; padding: 5px 7px; font: inherit; }
+textarea { width: 100%; height: 60px; font-family: var(--mono); font-size: 11px; }
+input { width: 100%; }
+.row { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+
+/* the hotkey panel (unchanged behaviour) */
+.hk .asks { display: flex; gap: 18px; margin-top: 6px; align-items: baseline; flex-wrap: wrap; }
+.big2 { font: 700 24px var(--mono); }
+.hk .mkt { font-size: 12px; color: var(--muted); }
+#armed { padding: 8px 12px; font-weight: 700; }
+#armed.on { background: #a00; border-color: #f44; color: #fff; }
+.hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+#log { height: 330px; min-height: 120px; resize: vertical; overflow: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+#log > div { padding: 3px 0 3px 8px; border-bottom: 1px solid var(--grid); border-left: 3px solid transparent; }
+#log > div.up { border-left-color: var(--up); } #log > div.warn { color: var(--warn); border-left-color: var(--warn); }
+#log > div.rej { color: #ff8a98; background: rgba(246,70,93,.08); border-left-color: var(--down); }
+#log > div.rejapp { border-left-color: #4a4f58; }
+.ordercard h2 #logsum { font: 400 12px var(--sans); letter-spacing: 0; text-transform: none; color: var(--down); }
+.ordercard .pad { padding: 4px 10px 8px; }
+
+/* your positions */
+.poslist { margin: 0; display: grid; gap: 6px; }
+.pl { display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; font-family: var(--mono); font-size: 13px; color: var(--text); }
+.pl i { font-style: normal; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 1px 7px; border-radius: 999px; border: 1px solid; }
+.pl i.up { color: var(--up); border-color: rgba(46,189,133,.45); } .pl i.down { color: var(--down); border-color: rgba(246,70,93,.45); }
+.pl em { font-style: normal; font-size: 12px; color: var(--muted); }
+.pl .pos { color: var(--up); font-weight: 700; } .pl .neg { color: var(--down); font-weight: 700; }
+.pt { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-top: 4px; }
+.none { font-size: 13px; color: var(--faint); }
+
+/* ---- live-trading layout: hero row on top, chart + side panels in the middle, hotkey bar along the bottom ---- */
+.page { grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px 12px; padding: 0 12px; }
+.main, .lower, .side { grid-row: 3; }
+header { padding: 8px 0; }
+header .clock { margin-left: auto; }
+.pf { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; padding-left: 16px; border-left: 1px solid var(--line); white-space: nowrap; }
+.pf .pfk { font: 600 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.pf b { font: 700 22px var(--mono); color: var(--warn); }
+.pf small { font: 11px var(--mono); color: var(--faint); }
+
+.hero { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.3fr); gap: 12px; }
+.hc { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px 11px; min-width: 0; min-height: 128px; }
+.hlab { display: flex; justify-content: space-between; gap: 8px; font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.hlab .muted { color: var(--faint); letter-spacing: .02em; text-transform: none; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hbig { font: 800 50px/1.12 var(--mono); letter-spacing: -.02em; color: var(--warn); white-space: nowrap; margin-top: 4px; }
+.hsub { font: 13px var(--mono); margin-top: 4px; color: var(--text); }
+.hsub .muted { font-family: var(--sans); color: var(--muted); }
+.hsub.muted { font: 12px/1.35 var(--sans); color: var(--muted); max-height: 2.8em; overflow: hidden; }
+.sigrow { display: flex; align-items: center; gap: 16px; margin: 8px 0 4px; }
+.lamps.xl { gap: 8px; padding: 7px 10px; border-radius: 30px; } .lamps.xl .lamp { width: 30px; height: 30px; }
+.lamps.xl .lamp.on.red { box-shadow: 0 0 22px rgba(246,70,93,.75); } .lamps.xl .lamp.on.yellow { box-shadow: 0 0 22px rgba(232,184,74,.75); } .lamps.xl .lamp.on.green { box-shadow: 0 0 22px rgba(46,189,133,.75); }
+.sigword { font: 800 40px/1 var(--sans); letter-spacing: -.01em; }
+.sigcall { margin-left: auto; text-align: right; }
+.sigpct { font: 800 30px/1.1 var(--mono); }
+.hsig.s-green { border-color: rgba(46,189,133,.65); background: linear-gradient(180deg, rgba(46,189,133,.10), var(--card) 70%); }
+.hsig.s-yellow { border-color: rgba(232,184,74,.55); background: linear-gradient(180deg, rgba(232,184,74,.08), var(--card) 70%); }
+.hsig.s-red { border-color: rgba(246,70,93,.55); background: linear-gradient(180deg, rgba(246,70,93,.08), var(--card) 70%); }
+
+.pside { font: 700 14px var(--mono); letter-spacing: .04em; margin-top: 6px; }
+.pgrid { display: grid; grid-template-columns: auto auto auto 1fr; gap: 2px 20px; align-items: end; margin-top: 2px; }
+.pgrid span { display: block; font: 600 10.5px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.pgrid b { font: 700 22px/1.2 var(--mono); white-space: nowrap; }
+.pgrid .ppl { text-align: right; } .pgrid .ppl b { font-size: 34px; }
+.pnote { font: 11.5px var(--mono); color: var(--faint); margin-top: 3px; }
+.pblk + .pblk { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 2px; }
+.ph { color: var(--muted); font-size: 14px; margin-top: 14px; }
+.ph b { color: var(--warn); }
+.ph small { display: block; color: var(--faint); font-size: 12px; margin-top: 4px; word-break: break-word; }
+
+.hotbar { grid-column: 1 / -1; grid-row: 4; display: flex; align-items: center; gap: 22px; margin: 0 -12px; padding: 8px 14px; border-top: 1px solid var(--line); background: #0c0d10; }
+.hotbar.armed { background: rgba(170,0,0,.25); border-top-color: #f44; }
+.hotbar #armed { font: 800 15px var(--mono); letter-spacing: .06em; padding: 12px 18px; min-width: 240px; }
+.hb span { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.hb .big2 { font-size: 22px; }
+.keys { display: flex; flex-wrap: wrap; gap: 6px 14px; max-width: 440px; font-size: 12px; color: var(--muted); }
+.k { white-space: nowrap; }
+.k kbd { font: 700 12px var(--mono); color: var(--text); background: #1a1e25; border: 1px solid #2c323c; border-bottom-width: 2px; border-radius: 4px; padding: 1px 6px; margin-right: 6px; }
+.hbmeta { margin-left: auto; text-align: right; font-size: 12px; color: var(--muted); min-width: 0; max-width: 380px; line-height: 1.5; }
+.hbmeta .mkt { font-size: 11px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hbmeta b { color: var(--text); font-family: var(--mono); }
+.hbmeta .row { display: inline; margin: 0; }
+</style></head><body>
+<div class="page" id="root" data-tab="live">
+<header>
+  <div class="brand"><span class="dot"></span><span class="cs-sym">BTC</span> 15m <span class="src" id="status">connecting</span></div>
+  <div class="tabs coinsw" id="coinsw" title="Switching coin always disarms"><button type="button" data-coin="btc" class="on" tabindex="-1">Bitcoin</button><button type="button" data-coin="eth" tabindex="-1">Ethereum</button></div>
+  <div class="tabs" id="tabs"><button type="button" data-tab="live" class="on" tabindex="-1">Live</button><button type="button" data-tab="record" tabindex="-1">Track record and model</button></div>
+  <button type="button" id="setbtn" class="setbtn" tabindex="-1" title="Hotkeys, contracts, custom actions and auto cash-out (opening it disarms)">Settings</button>
+  <div class="clock"><span class="win" id="win"></span><span class="left"><span id="gcount">--:--</span><small>left</small></span></div>
+  <div class="pf" title="Cash plus open positions valued at the best bid right now"><span class="pfk">Portfolio value</span><b id="pf_total">&ndash;</b><small id="pf_detail">paste API key</small></div>
+</header>
+<div class="alert" id="alert">No fresh data from <span class="cs-site">BTC.MicahTML.com</span>. The hotkeys still work; the Greenlight panels are paused.</div>
+
+<section class="hero" id="hero">
+  <div class="hc hprice">
+    <div class="hlab"><span><span class="cs-name">Bitcoin</span> now</span><span class="muted" id="h_src"></span></div>
+    <div class="hbig" id="h_price">&ndash;</div>
+    <div class="hsub"><b id="h_chg">&ndash;</b> <span class="muted">vs start</span> <span id="h_start">&ndash;</span></div>
+  </div>
+  <div class="hc hsig s-off" id="h_sig">
+    <div class="hlab"><span>Greenlight signal</span><span class="muted cs-site">BTC.MicahTML.com</span></div>
+    <div class="sigrow">
+      <div class="lamps xl"><div class="lamp red" id="h_red"></div><div class="lamp yellow" id="h_yellow"></div><div class="lamp green" id="h_green"></div></div>
+      <div class="sigword"><span id="hword" class="c-off">Off</span></div>
+      <div class="sigcall"><div class="dir" id="h_call">Waiting</div><div class="sigpct" id="h_pct">--</div></div>
+    </div>
+    <div class="hsub muted" id="h_why">Waiting for the light.</div>
+  </div>
+  <div class="hc hpos" id="h_posbox">
+    <div class="hlab"><span>Open position</span><span class="muted" id="h_posmkt"></span></div>
+    <div id="h_pos"><div class="ph">Loading&hellip;</div></div>
+  </div>
+</section>
+
+<main class="main">
+  <section class="card chartcard">
+    <h2>This interval</h2>
+    <div class="stats">
+      <div><span>Start</span><b id="s_start">&ndash;</b></div>
+      <div><span>Now</span><b id="s_now">&ndash;</b><small id="s_chg"></small></div>
+      <div><span>Likely finish (9 in 10)</span><b id="s_range">&ndash;</b></div>
+      <div><span>Typical 1-min move</span><b id="s_vol">&ndash;</b><small id="s_volp"></small></div>
+      <div class="poscell" id="poscell" hidden><span>Your position, if sold now</span><b id="s_pos">&ndash;</b></div>
+    </div>
+    <div class="interval-results"><span class="interval-results-label">Last 5 intervals</span><span class="chips" id="intervalResults"></span></div>
+    <canvas id="chart"></canvas>
+    <div class="filters" id="filters"></div>
+    <div class="ovol" id="ovol">
+      <div class="ovh">Order volume <small>in <span class="cs-sym">BTC</span></small></div>
+      <div class="ovg">
+        <div class="ov miss" id="ov_int"><div class="ovk">Traded this interval</div><div class="ovn"><span class="up">Buy &ndash;</span><span class="down">Sell &ndash;</span></div><div class="ovbar"><i></i></div><div class="ovs"></div></div>
+        <div class="ov miss" id="ov_60"><div class="ovk">Traded in the last 60 seconds</div><div class="ovn"><span class="up">Buy &ndash;</span><span class="down">Sell &ndash;</span></div><div class="ovbar"><i></i></div><div class="ovs"></div></div>
+        <div class="ov miss" id="ov_rest"><div class="ovk">Resting within $50 now</div><div class="ovn"><span class="up">Buys &ndash;</span><span class="down">Sells &ndash;</span></div><div class="ovbar"><i></i></div><div class="ovs"></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="lower">
+  <section class="card">
+    <h2>Track record</h2>
+    <div class="pad">
+      <div class="key">
+        <span>right 50%<i class="ramp"></i>100%</span>
+        <span><i class="sw cur"></i>now</span>
+        <span><i class="sw over"></i>was overconfident</span>
+        <span><i class="sw thin"></i>under 30 cases</span>
+      </div>
+      <div class="sub">How often readings were right, by minutes into the interval and the % it stated</div>
+      <table class="heat" id="heat"><tbody><tr><td class="thin">Not measured yet (retrain on <span class="cs-site">BTC.MicahTML.com</span>)</td></tr></tbody></table>
+      <div class="sub">The same, by how much the price was swinging</div>
+      <table class="heat" id="heat2"><tbody><tr><td class="thin">&ndash;</td></tr></tbody></table>
+      <div class="sub">After a reading first reached a level in an interval</div>
+      <div class="chips" id="cross"><span class="chip">&ndash;</span></div>
+    </div>
+  </section>
+  <div class="stack">
+    <section class="card">
+      <h2>Model</h2>
+      <dl class="kv" id="tune"><div><dt>Status</dt><dd>Not tuned yet</dd></div></dl>
+    </section>
+    <section class="card">
+      <h2>History</h2>
+      <div class="pad">
+        <div class="sub" style="margin-top:0">Recent intervals</div>
+        <div class="chips" id="recent"></div>
+        <div class="sub">Being saved for later tests</div>
+        <div class="chips" id="sources"><span class="chip">starting</span></div>
+      </div>
+    </section>
+  </div>
+  <footer>Projection, confidence, the light and the track record come from <span class="cs-site">BTC.MicahTML.com</span>, read only; this app never changes them. Confidence and the track record are measured on recent days the model was not tuned on. The light says how far to trust the call, not which way the price will go. The cone shows where the price is likely to be until the interval ends; example paths show that amount of movement and are not predictions. Not financial advice.</footer>
+</div>
+
+<aside class="side">
+  <details class="card" id="setup"><summary><span><b>API key setup</b> <span id="keystate" class="muted"></span></span></summary>
+    <div class="pad">
+    <div class="row">Key ID</div><input id="keyId" placeholder="Kalshi API key ID">
+    <div class="row">Private key (PEM, stored locally, encrypted when the OS keyring allows)</div>
+    <textarea id="pk" placeholder="-----BEGIN RSA PRIVATE KEY----- ... (leave blank to keep the saved one)"></textarea>
+    <div class="row"><select id="env"><option value="prod">Production (real money)</option><option value="demo">Demo</option></select>
+    <button id="save">Save</button><span id="saveMsg" class="muted"></span></div>
+    </div>
+  </details>
+
+  <section class="card ordercard"><h2>Orders and refusals <span id="logsum"></span></h2><div class="pad"><div id="log"></div></div></section>
+
+  <section class="card">
+    <h2>Projection</h2>
+    <div class="pad">
+      <div class="dir" id="call">Waiting</div>
+      <div class="big" id="pct">--</div>
+      <div class="bar"><i id="barfill" style="width:50%"></i></div>
+      <div class="barlabels"><span class="up" id="lblup">&#9650; Up</span><span class="down" id="lbldown">Down &#9660;</span></div>
+      <p class="note" id="algo"></p>
+      <dl class="kv">
+        <div><dt>Kalshi buy Up</dt><dd id="kalshi_up">Unavailable</dd></div>
+        <div><dt>Kalshi buy Down</dt><dd id="kalshi_down">Unavailable</dd></div>
+        <div><dt>Market odds (Up / Down)</dt><dd id="kalshi_odds">Unavailable</dd></div>
+      </dl>
+      <p class="note" id="kalshi_note">Waiting for a fresh Kalshi quote.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Confidence</h2>
+    <div class="pad">
+      <div class="rating" id="rating">&ndash;</div>
+      <div class="meter" id="meter"><i></i><i></i><i></i><i></i><i></i></div>
+      <p class="note" id="track">Waiting for the first price reading.</p>
+      <div class="lightrow">
+        <div class="lamps" id="lamps"><div class="lamp red" id="l_red"></div><div class="lamp yellow" id="l_yellow"></div><div class="lamp green" id="l_green"></div></div>
+        <div class="rating c-off" id="word">Off</div>
+      </div>
+      <p class="note" id="why">Waiting for the light.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>All positions</h2>
+    <div class="pad">
+      <div id="pos" class="poslist"><span class="none">No BTC 15m positions</span></div>
+      <div class="pt" id="postot"></div>
+      <p class="note" id="posnote">If sold now = selling at the best bid this second, before fees. Entries are marked on the chart.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Conditions</h2>
+    <div class="conds" id="l_conds"></div>
+    <p class="note condnote" id="l_condnote"></p>
+    <div class="subk">Model readings</div>
+    <dl class="kv">
+      <div><dt>Swing level</dt><dd id="s_swing">&ndash;</dd></div>
+      <div><dt>Lead</dt><dd id="s_lead">&ndash;</dd></div>
+      <div><dt>Typical swing left</dt><dd id="s_typ">&ndash;</dd></div>
+      <div id="tiltrow" hidden><dt>Path adjustment</dt><dd id="s_tilt">&ndash;</dd></div>
+      <div id="confrow" hidden><dt>Swing adjustment</dt><dd id="s_conf">&ndash;</dd></div>
+      <div id="basisrow" hidden><dt>Start price from</dt><dd id="s_basis">&ndash;</dd></div>
+    </dl>
+  </section>
+
+</aside>
+
+<div class="hotbar" id="hotbar">
+  <button id="armed">DISARMED (press A)</button>
+  <span class="armbadge" id="armbadge" hidden>DISARMED</span>
+  <div class="hb"><span>Contracts</span><b id="count" class="big2">1</b></div>
+  <div class="hb"><span>Buy Up (YES) ask</span><b id="yes" class="big2 up">-</b></div>
+  <div class="hb"><span>Buy Down (NO) ask</span><b id="no" class="big2 down">-</b></div>
+  <div class="keys">
+    <span class="k"><kbd>&uarr;</kbd>Buy Up</span><span class="k"><kbd>&darr;</kbd>Buy Down</span><span class="k"><kbd>X</kbd>Close position</span>
+    <span class="k"><kbd>1-9</kbd>Contracts</span><span class="k"><kbd>A</kbd>Arm / disarm</span><span class="k"><kbd>Esc</kbd>Disarm</span>
+  </div>
+  <div class="hbmeta">
+    <div id="mkt" class="mkt">Loading...</div>
+    <div><span id="feed" class="muted">Prices: polling Kalshi every 3s</span></div>
+    <div>Closes in <b id="cd">-</b> &middot; Cash <b id="bal">-</b> <span id="env2" class="muted"></span></div>
+  </div>
+</div>
+</div>
+
+<script>
+let count = 1, armed = false, market = null, busy = false;
+// Bitcoin / Ethereum switch: which Kalshi 15-minute series and which Greenlight site the whole app follows.
+const COINS = { btc: { sym: 'BTC', name: 'Bitcoin', site: 'BTC.MicahTML.com' }, eth: { sym: 'ETH', name: 'Ethereum', site: 'ETH.MicahTML.com' } };
+let COIN = (() => { try { const s = localStorage.getItem('coin'); return COINS[s] ? s : 'btc'; } catch (e) { return 'btc'; } })();
+const CN = () => COINS[COIN];
+const $ = id => document.getElementById(id);
+const c = v => v == null || v === '' ? '-' : Math.round(Number(v) * 100) + 'c';
+let REJ = 0;
+const errText = e => String(e && e.message || e).replace(/^Error invoking remote method '\w+': (Error: )?/, '');
+function log(msg, cls) {
+  const d = document.createElement('div'); if (cls) d.className = cls;
+  const t = new Date();
+  d.textContent = t.toLocaleTimeString([], { hour12: false }) + '.' + String(t.getMilliseconds()).padStart(3, '0') + '  ' + msg;
+  $('log').prepend(d);
+  while ($('log').childElementCount > 500) $('log').lastElementChild.remove();
+  if (cls && /\brej\b/.test(cls)) { REJ++; const s = $('logsum'); if (s) s.textContent = '- ' + REJ + ' not placed this session'; }
+}
+function setArmed(v) { armed = v; $('armed').className = v ? 'on' : '';
+  $('armed').textContent = v ? 'ARMED - hotkeys trade' : 'DISARMED (' + (window.armHint ? armHint() : 'press A') + ')'; }
+$('armed').onclick = () => setArmed(!armed);
+async function loadCfg() {
+  const k = await api.getConfig(); $('keyId').value = k.keyId; $('env').value = k.env;
+  $('env2').textContent = k.env === 'prod' ? '(production)' : '(DEMO)';
+  $('keystate').textContent = k.keyId && k.hasKey ? '- saved' : '- not set';
+  if (!(k.keyId && k.hasKey)) $('setup').open = true;
+}
+$('save').onclick = async () => {
+  try { await api.setConfig({ keyId: $('keyId').value, privateKey: $('pk').value, env: $('env').value });
+    $('pk').value = ''; $('saveMsg').textContent = 'Saved'; await loadCfg(); refresh();
+  } catch (e) { $('saveMsg').textContent = 'Error: ' + e.message.replace(/^Error invoking remote method '\w+': /, ''); }
+};
+async function refresh() {
+  try {
+    const want = COIN, r = await api.refresh(want); if (want !== COIN) return; market = r.market; applyLive(market);
+    if (market) {
+      $('mkt').textContent = market.ticker + (market.yes_sub_title ? '  -  ' + market.yes_sub_title : '') +
+        (market.floor_strike ? '  (target ' + Number(market.floor_strike).toLocaleString() + ')' : '');
+      $('yes').textContent = c(market.yes_ask_dollars); $('no').textContent = c(market.no_ask_dollars);
+    } else { $('mkt').textContent = 'No open ' + CN().name + ' 15-minute market'; $('yes').textContent = $('no').textContent = '-'; }
+    if (r.balance != null) $('bal').textContent = '$' + Number(r.balance).toFixed(2);
+    if (r.balance != null) window.BAL = Number(r.balance);
+    window.PFV = r.positionsValue != null ? Number(r.positionsValue) : null;
+    POS = r.positions || []; FILLS = r.fills || []; POS_ERR = r.error || null; renderPositions();
+  } catch (e) { $('mkt').textContent = 'Error: ' + e.message; }
+}
+setInterval(() => { if (!market) return $('cd').textContent = '-';
+  const s = Math.max(0, Math.floor((new Date(market.close_time) - Date.now()) / 1000));
+  $('cd').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }, 250);
+let lastBusyLog = 0;
+async function bet(dir, n) {
+  const what = dir === 'up' ? 'UP/YES' : 'DOWN/NO';
+  if (!armed) return log('REFUSED by app: ' + what + ' - disarmed, nothing sent. ' + (window.armHint ? armHint() : 'press A') + ' to arm before trading', 'muted rejapp');
+  if (busy) {
+    // one order at a time: a press while the last one is still waiting for Kalshi is dropped (never queued), and now says so
+    if (Date.now() - lastBusyLog > 300) { lastBusyLog = Date.now(); log('REFUSED by app: ' + what + ' - the previous order was still waiting for Kalshi, so this press was dropped (nothing sent)', 'warn rej'); }
+    return;
+  }
+  busy = true;
+  const qty = Math.max(1, Math.floor(n || count)), t0 = performance.now();
+  log('Sending ' + what + ' x' + qty + '...');
+  try {
+    const r = await api.bet(dir, qty, COIN);
+    const ms = Math.round(performance.now() - t0), o = (r.res && r.res.order) || r.res || {};
+    const fill = Number(o.fill_count != null ? o.fill_count : o.fill_count_fp != null ? o.fill_count_fp : NaN);
+    if (fill === 0) log('NO FILL ' + what + ' x' + r.count + ' @ ' + c(r.price) + ' on ' + r.ticker + ' - Kalshi accepted the order but nothing traded at that price, so it was cancelled (immediate-or-cancel; usually the ask moved before it arrived)' +
+      (o.status ? '  status ' + o.status : '') + '  ' + ms + 'ms  id ' + (o.order_id || '-'), 'rej');
+    else log('FILLED ' + (Number.isFinite(fill) ? fill : '?') + '/' + r.count + ' ' + (dir === 'up' ? 'UP' : 'DOWN') + ' @ ' + c(r.price) + ' on ' + r.ticker + '  ' + ms + 'ms  id ' + (o.order_id || '-'), dir);
+  } catch (e) { log('REJECTED ' + what + ' x' + qty + ': ' + errText(e) + '  (' + Math.round(performance.now() - t0) + 'ms)', 'rej'); }
+  busy = false; refresh();
+}
+// X: close whatever BTC 15m position is open (needs arming, like the buy keys).
+async function closePos(opts, label) {
+  if (!armed) return log('REFUSED by app: disarmed, nothing sent - ' + (window.armHint ? armHint() : 'press A') + ' to arm before ' + (label ? 'selling' : 'closing'), 'muted rejapp');
+  if (busy) return log('REFUSED by app: ' + (label || 'close') + ' - an order was still waiting for Kalshi, so this press was dropped (nothing sent)', 'warn rej');
+  busy = true;
+  log((label || 'Closing open position') + '...');
+  try {
+    const r = await api.closeAll(COIN, opts || null);
+    if (!r.results.length) log('Nothing to close - no open ' + CN().sym + ' 15m position', 'muted');
+    for (const x of r.results) {
+      const what = (x.up ? 'UP' : 'DOWN') + ' on ' + x.ticker;
+      if (x.error) log('NOT CLOSED ' + what + ': ' + x.error, 'rej');
+      else if (x.skipped) log('Not closed ' + what + ' (' + x.skipped + ')', 'muted');
+      else log((x.held && x.count < x.held ? 'SOLD ' : 'CLOSED ') + Number(x.res.fill_count) + '/' + x.count + ' ' + what + (x.held && x.count < x.held ? ' (of ' + x.held + ' held)' : '') + ' @ ' + c(x.price) +
+        (Number(x.res.fill_count) === 0 ? ' (no fill, order cancelled)' : '') + '  id ' + x.res.order_id, x.up ? 'up' : 'down');
+    }
+  } catch (e) { log('REJECTED ' + (label || 'close') + ': ' + errText(e), 'rej'); }
+  busy = false; refresh();
+}
+// Kalshi live feed: quotes pushed from the main process the moment Kalshi sends them (REST polling stays as a fallback).
+let LQ = null, FEED = 'off';
+function applyLive(m) {
+  if (!m || FEED !== 'live' || !LQ || LQ.ticker !== m.ticker) return false;
+  if (LQ.yes_bid != null) { m.yes_bid_dollars = LQ.yes_bid; m.no_ask_dollars = (1 - Number(LQ.yes_bid)).toFixed(4); }
+  if (LQ.yes_ask != null) { m.yes_ask_dollars = LQ.yes_ask; m.no_bid_dollars = (1 - Number(LQ.yes_ask)).toFixed(4); }
+  return true;
+}
+function showFeed(why) {
+  $('feed').textContent = FEED === 'live' ? 'Prices: live from Kalshi feed' : FEED === 'connecting' ? 'Prices: connecting to Kalshi live feed...'
+    : 'Prices: polling Kalshi every 3s' + (why ? ' (live feed ' + why + ')' : '');
+  $('feed').className = 'row ' + (FEED === 'live' ? 'up' : 'muted');
+}
+api.on('feed', f => { FEED = f.state; if (FEED !== 'live') LQ = null; showFeed(f.why); });
+api.feedState().then(f => { FEED = f.state; showFeed(f.why); });
+api.on('quote', q => {
+  const prev = LQ && LQ.ticker === q.ticker ? LQ : {};
+  for (const k in q) if (q[k] != null) prev[k] = q[k];
+  LQ = prev;
+  if (applyLive(market)) { $('yes').textContent = c(market.yes_ask_dollars); $('no').textContent = c(market.no_ask_dollars); renderPositions(); }
+});
+let acctT = null;
+api.on('account', () => { clearTimeout(acctT); acctT = setTimeout(refresh, 150); });
+// all hotkeys go through onHotkey (settings script below): remappable keys, presets and custom actions
+document.addEventListener('keydown', e => onHotkey(e));
+loadCfg().then(refresh); setInterval(refresh, 2000);
+</script>
+
+<script>
+// ---------------------------------------------------------------------------------------------------------------
+// Greenlight panels, copied from BTC.MicahTML.com. Display only: nothing here places, changes or cancels an order,
+// and the hotkeys and arming above work the same whether or not the site answers.
+// ---------------------------------------------------------------------------------------------------------------
+let POS = [], FILLS = [], POS_ERR = null;
+const CSS = getComputedStyle(document.documentElement);
+const C = n => CSS.getPropertyValue(n).trim();
+const UP = C('--up'), DN = C('--down'), PAPER = C('--text'), MUTED = C('--muted'), GRID = C('--grid'), RULE = C('--line'), HEAT = C('--heat'), WARN = C('--warn'), BG = C('--bg');
+const MONO = '11px ' + C('--mono');
+const LABEL_BG = 'rgba(9,10,12,.85)';
+const NPATH = 10;
+let WARMUP = 300;
+const BUCKETS = ['50–60%', '60–70%', '70–80%', '80–90%', '90%+'], MIDS = [0.55, 0.65, 0.75, 0.85, 0.95];
+const LIGHT_WORD = { red: 'Red', yellow: 'Yellow', green: 'Green', wait: 'Waiting' };
+
+let D = null, LT = null, CD = null, OV = null, HV = null, lastOk = 0, yr = null, W = null, wKey = null, heatKey = null;
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const money = (p, d = 2) => p.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const clockS = t => new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; };
+const ago = t => { const s = Date.now() / 1000 - t; return s < 90 ? 'just now' : s < 5400 ? Math.round(s / 60) + ' min ago' : s < 172800 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' d ago'; };
+const pts = v => (v * 100).toFixed(1) + ' pts';
+const cents = v => (v * 100).toFixed(1).replace(/\.0$/, '') + '¢';
+const usd = (v, sign) => (v < 0 ? '−$' : sign ? '+$' : '$') + Math.abs(v).toFixed(2);
+
+function phi(z) {
+  const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.3275911 * x);
+  const erf = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return 0.5 * (1 + (z < 0 ? -erf : erf));
+}
+function buildPaths(seed) {
+  let a = seed >>> 0;
+  const r = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const g = () => Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(2 * Math.PI * r());
+  W = [];
+  for (let k = 0; k < NPATH; k++) { const w = [0]; for (let i = 1; i <= 180; i++) w.push(w[i - 1] + g() * Math.sqrt(5)); W.push(w); }
+}
+const wAt = (w, s) => { s = Math.max(0, Math.min(900, s)); const i = Math.min(179, Math.floor(s / 5)), f = s / 5 - i; return w[i] + (w[i + 1] - w[i]) * f; };
+
+function state() {
+  if (!D || !D.price || !D.sigma) return null;
+  const now = Math.max(D.start, Math.min(Date.now() / 1000, D.end));
+  const left = D.end - now, P = D.price, S = D.start_price;
+  const kBase = (D.k || [1, 1, 1])[left > 600 ? 0 : left > 300 ? 1 : 2] || 1;
+  const kk = D.k_now || kBase;
+  const sg = D.sigma / kk, spread = sg * Math.sqrt(left / 60);
+  const mu = (D.tilt || 0) * spread;
+  const z = Math.log(P / S);
+  const p = left > 0 ? phi((z + mu) / spread) : (P > S ? 1 : 0);
+  const pNoTilt = left > 0 ? phi(z / spread) : p;
+  const pNoSwing = left > 0 ? phi((z + mu * kk / kBase) / (spread * kk / kBase)) : p;
+  if (D.warmup != null) WARMUP = D.warmup;
+  return { now, left, P, S, sg, spread, mu, p, pNoTilt, pNoSwing, early: now - D.start < WARMUP };
+}
+
+function kv(box, rows) {
+  box.textContent = '';
+  for (const [k, v, note] of rows) { const d = el('div'); const dd = el('dd', null, v); if (note) dd.append(' ', el('small', null, note)); d.append(el('dt', null, k), dd); box.append(d); }
+}
+function cell(hit, n, mid, id) {
+  const td = el('td', n < 30 ? 'thin' : null, n ? Math.round(100 * hit / n) + '%' : '·'); td.id = id; td.title = `${n} past cases`;
+  if (n >= 30) { td.style.background = `rgba(${HEAT},${(0.06 + 0.5 * Math.max(0, hit / n - 0.5) * 2).toFixed(2)})`; if (mid - hit / n > 0.07) td.classList.add('over'); }
+  return td;
+}
+function table(id, label, rows, prefix) {
+  const body = el('tbody'), head = el('tr'); head.append(el('th', 'm', label));
+  for (const b of BUCKETS) head.append(el('th', null, b)); body.append(head);
+  for (const [name, key, data] of rows) { const row = el('tr'); row.append(el('th', 'm', name));
+    (data || []).forEach(([hit, n], ci) => row.append(cell(hit, n, MIDS[ci], `${prefix}${key}_${ci}`))); body.append(row); }
+  $(id).replaceChildren(body);
+}
+const swingKey = r => r == null ? null : r < 0.7 ? 'quiet' : r <= 1.3 ? 'normal' : 'choppy';
+function heat(Lr, m, bk) {
+  if (!Lr || !Lr.grid) return;
+  if (heatKey !== Lr.checked_at) {
+    heatKey = Lr.checked_at;
+    table('heat', 'min in', Array.from({ length: 14 }, (_, i) => [String(i + 1), i + 1, Lr.grid[i + 1]]), 'h');
+    if (Lr.swing) table('heat2', 'swings', [['quiet', 'quiet', Lr.swing.quiet], ['normal', 'normal', Lr.swing.normal], ['choppy', 'choppy', Lr.swing.choppy]], 'w');
+    const cx = $('cross'); cx.textContent = '';
+    for (const [level, [hit, n]] of Object.entries(Lr.cross || {})) if (n) cx.append(el('span', 'chip', `${level}% → right ${Math.round(100 * hit / n)}%`));
+  }
+  const want = [document.getElementById(`h${m}_${bk}`), document.getElementById(`w${swingKey(D.swing)}_${bk}`)];
+  document.querySelectorAll('table.heat td.cur').forEach(e => { if (!want.includes(e)) e.classList.remove('cur'); });
+  want.forEach(e => e && e.classList.add('cur'));
+}
+function model() {
+  const Lr = D && D.learn, busyT = D && D.training;
+  if (!Lr) { kv($('tune'), [['Status', busyT ? 'First tuning check running' : (D && D.train_note) || 'Not tuned yet']]); return; }
+  const used = Object.entries(Lr.beta || {}).map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v.toFixed(2)}`);
+  const rows = [
+    ['Version', Lr.version ? 'v' + Lr.version : 'Original formula', Lr.version && Lr.tuned_at ? 'tuned ' + ago(Lr.tuned_at) : ''],
+    ['Last check', busyT ? 'running now' : ago(Lr.checked_at), busyT ? '' : Lr.kept_old ? 'kept current version' : 'adopted new version'],
+    ['Volatility', Lr.window + ' min' + (Lr.fast ? ` + ${Math.round(Lr.fast * 100)}% last 5 min` : '')],
+    ['Confidence scaling', Lr.k.map(v => '×' + v.toFixed(2)).join(' / '), 'early / mid / late'],
+    ['Signals in use', used.length ? used.join(' · ') : 'none', Lr.signals ? `of ${Object.keys(Lr.signals).length} tested` : ''],
+    ['Error on unseen days', pts(Lr.ece), 'original ' + pts(Lr.base_ece)],
+  ];
+  if (Lr.live) {
+    rows.push(['Live record', `${Lr.live.intervals} intervals · ${Math.round(Lr.live.acc * 100)}% right`, 'off by ' + pts(Lr.live.ece)]);
+    if (Lr.live.since) rows.push(['Recording since', new Date(Lr.live.since * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' }),
+                                  Lr.live.gap_hours >= 0.05 ? Lr.live.gap_hours.toFixed(1) + ' h of gaps' : 'no gaps']);
+  } else rows.push(['Live record', 'starts after the first full interval']);
+  rows.push(['Retrain', 'on ' + CN().site + ' settings']);
+  kv($('tune'), rows);
+}
+
+function kalshiQuote() {
+  if (FEED === 'live' && LQ && market && LQ.ticker === market.ticker && D && Math.abs(Date.parse(market.close_time) / 1000 - D.end) < 5) {
+    const bid = Number(market.yes_bid_dollars), ask = Number(market.yes_ask_dollars);
+    if (0 < bid && bid < ask && ask < 1) return { q: { bid, ask, start: D.start, t: (LQ.ts || Date.now()) / 1000 }, age: 0, live: true };
+  }
+  const N = LT && LT.d && LT.d.now, q = N && N.kalshi;
+  const age = q ? Date.now() / 1000 - q.t : Infinity;
+  const fresh = D && q && q.start === D.start && age >= -2 && age <= 12 && Date.now() - LT.at < 20000;
+  const valid = fresh && Number.isFinite(q.bid) && Number.isFinite(q.ask) && 0 < q.bid && q.bid < q.ask && q.ask < 1;
+  return valid ? { q, age } : null;
+}
+function kalshiCard() {
+  const K = kalshiQuote();
+  $('kalshi_up').textContent = K ? cents(K.q.ask) : 'Unavailable';
+  $('kalshi_down').textContent = K ? cents(1 - K.q.bid) : 'Unavailable';
+  const mid = K ? (K.q.bid + K.q.ask) / 2 : null;
+  $('kalshi_odds').textContent = K ? `${(mid * 100).toFixed(1)}% / ${((1 - mid) * 100).toFixed(1)}%` : 'Unavailable';
+  $('kalshi_note').textContent = K
+    ? `Buy prices are best asks, before fees. Market odds use the bid/ask midpoint. ${K.live ? 'Live from Kalshi feed.' : 'Updated ' + Math.max(0, Math.floor(K.age)) + 's ago.'} Kalshi prices gate the light’s green signal.`
+    : 'No fresh two-sided Kalshi quote for this interval from the light’s market feed.';
+}
+function conds(N, live) {
+  const info = (LT && LT.d && LT.d.flag_info) || {}, box = $('l_conds'), note = $('l_condnote');
+  const act = live ? (N.active || []) : [], seen = live ? (N.flags || {}) : {};
+  box.textContent = '';
+  for (const k of Object.keys(info)) {
+    const lit = act.includes(k), was = !lit && seen[k], row = el('div', 'cond' + (lit ? ' on ' + info[k][1] : was ? ' was' : ''));
+    row.title = info[k][2] || '';
+    row.append(el('i'), el('span', null, info[k][0]));
+    if (seen[k]) row.append(el('em', null, seen[k]));
+    box.append(row);
+  }
+  note.textContent = !Object.keys(info).length ? '' : !live ? 'The light is off, so these are not being checked.'
+    : (N.stops || []).length ? 'A safety stop is on: no new bets until it clears.'
+    : act.length ? 'The light is holding back because of the conditions lit above.'
+    : N.color === 'yellow' || N.color === 'red' ? 'None of these conditions is on: the reason is above.' : 'Nothing is holding the light back right now.';
+}
+function light() {
+  const N = LT && LT.d && LT.d.now, st = D && D.start;
+  const on = N && N.color && Date.now() - LT.at < 20000 && (N.start == null || N.start === st);
+  const color = on ? N.color : null, why = $('why');
+  for (const k of ['red', 'yellow', 'green']) { $('l_' + k).classList.toggle('on', color === k); $('h_' + k).classList.toggle('on', color === k); }
+  $('word').textContent = $('hword').textContent = color ? LIGHT_WORD[color] : 'Off';
+  $('word').className = 'rating c-' + (color || 'off'); $('hword').className = 'c-' + (color || 'off');
+  why.textContent = '';
+  conds(N, on);
+  if (!on) { why.append('The light is off or not reachable on ' + CN().site + '.'); return; }
+  const E = LT.d.engine && LT.d.engine !== 'v1.0' ? LT.d.engine : null;
+  why.append(el('b', null, E ? `Light (engine ${E}): ` : 'Light: '), N.reason + (color === 'wait' && N.wait ? `. Calls start in ${mmss(N.wait)}.` : '.'));
+  const g = LT.d.board && LT.d.board.colors && LT.d.board.colors.green, V = LT.d.version;
+  if (g && g.n) why.append(' Green has been right ', el('b', null, Math.round(g.right * 100) + '%'), ` of the time over ${g.blocks} intervals.`);
+  else if (V && V.hold && V.hold.green) why.append(' On unseen history, green was right ', el('b', null, Math.round(V.hold.green.right * 100) + '%'), ' of the time.');
+}
+
+// ---- your positions: entry, cost, what selling now at the best bid would bring, and the profit or loss
+function posInfo(p) {
+  const n = Number(p.position_fp), held = Math.abs(n), yes = n > 0, cost = Number(p.market_exposure_dollars) || 0;
+  const cur = !!(market && p.ticker === market.ticker);
+  let bid = null;
+  if (cur) {
+    bid = yes ? Number(market.yes_bid_dollars)
+              : market.no_bid_dollars != null ? Number(market.no_bid_dollars) : 1 - Number(market.yes_ask_dollars);
+    if (!(bid >= 0 && bid <= 1)) bid = null;
+  }
+  const fills = FILLS.filter(f => f.ticker === p.ticker && f.side === (yes ? 'yes' : 'no')).sort((a, b) => a.t - b.t);
+  const worth = bid == null ? null : held * bid;
+  return { ticker: p.ticker, held, yes, cost, avg: held ? cost / held : 0, bid, worth, pl: worth == null ? null : worth - cost, win: held - cost, cur, fills };
+}
+function renderPositions() {
+  const box = $('pos'), tot = $('postot'), list = POS.map(posInfo);
+  box.textContent = ''; tot.textContent = '';
+  if (!list.length) box.append(el('span', 'none', 'No ' + CN().sym + ' 15m positions'));
+  for (const x of list) {
+    const row = el('div', 'pl');
+    row.append(el('i', x.yes ? 'up' : 'down', x.yes ? 'Up' : 'Down'), `${x.held} @ ${cents(x.avg)}`, el('em', null, 'cost ' + usd(x.cost)));
+    if (x.pl != null) row.append(el('em', null, 'sells ' + cents(x.bid)), el('span', x.pl >= 0 ? 'pos' : 'neg', usd(x.pl, true) + ' if sold now'));
+    else if (x.cur) row.append(el('em', null, 'no bid to sell into right now'));
+    else row.append(el('em', null, x.ticker + ' (closed, settling)'));
+    row.append(el('em', null, 'if ' + (x.yes ? 'Up' : 'Down') + ' wins ' + usd(x.win, true)));
+    if (x.fills.length) row.append(el('em', null, 'in at ' + x.fills.map(f => clockS(f.t) + ' ' + cents(x.yes ? f.yes : f.no) + (f.count > 1 ? ' ×' + f.count : '')).join(', ')));
+    box.append(row);
+  }
+  const live = list.filter(x => x.pl != null);
+  if (list.length > 1) {
+    const stake = list.reduce((s, x) => s + x.cost, 0), now = live.reduce((s, x) => s + x.pl, 0);
+    tot.textContent = 'At stake ' + usd(stake) + (live.length ? ' · ' + usd(now, true) + ' if all sold now' : '');
+  }
+  const cell = $('poscell'), sp = $('s_pos');
+  cell.hidden = !list.length;
+  if (list.length) {
+    sp.textContent = '';
+    list.filter(x => x.cur).forEach((x, i) => {
+      if (i) sp.append('  ');
+      sp.append(el('span', x.yes ? 'up' : 'down', (x.yes ? 'Up ' : 'Down ') + x.held + ' @ ' + cents(x.avg)), ' ');
+      sp.append(x.pl == null ? el('small', null, 'no bid') : el('span', x.pl >= 0 ? 'up' : 'down', usd(x.pl, true)));
+    });
+    if (!sp.childNodes.length) sp.textContent = 'settling';
+  }
+  $('posnote').textContent = (POS_ERR ? POS_ERR + '. ' : '') + 'If sold now = selling at the best bid this second, before fees. Entries are marked on the chart.';
+}
+
+function update() {
+  $('root').classList.toggle('stale', Date.now() - lastOk > 8000);
+  const ab = $('armbadge'); ab.textContent = armed ? 'ARMED' : 'DISARMED'; ab.classList.toggle('on', armed);
+  kalshiCard();
+  light();
+  $('algo').textContent = D ? 'The ' + CN().site + ' model, read live.' : '';
+  model();
+  if (D && D.recording) { const sc = $('sources'); sc.textContent = '';
+    for (const [k, v] of Object.entries(D.recording)) sc.append(el('span', 'chip ' + (v ? 'on' : 'off'), k + (v ? ' ✓' : ' ✗'))); }
+  const st = state();
+  if (!st) { if (D && D.error) $('track').textContent = 'Waiting for data: ' + D.error; draw(null); return; }
+  const { left, P, S, spread, mu, p, pNoTilt, pNoSwing, early } = st, up = p >= 0.5, conf = up ? p : 1 - p, Lr = D.learn;
+
+  $('status').textContent = D.source || '';
+  $('win').textContent = `${clock(D.start)} – ${clock(D.end)}`;
+  $('gcount').textContent = mmss(left);
+  $('gcount').classList.toggle('last20', left >= 1 && left < 21);
+  const call = $('call'), pc = $('pct');
+  if (early) {
+    call.textContent = 'Too early to call'; call.className = 'dir';
+    pc.textContent = '--'; pc.className = 'big';
+    $('barfill').style.width = '50%'; $('lblup').textContent = '▲ Up'; $('lbldown').textContent = 'Down ▼';
+  } else {
+    call.textContent = conf < 0.55 ? (up ? '▲ Leaning up' : '▼ Leaning down') : (up ? '▲ Up' : '▼ Down'); call.className = 'dir ' + (up ? 'up' : 'down');
+    pc.textContent = Math.round(conf * 100); pc.append(el('sup', null, '%')); pc.className = 'big ' + (up ? 'up' : 'down');
+    $('barfill').style.width = (p * 100).toFixed(1) + '%';
+    $('lblup').textContent = '▲ Up ' + Math.round(p * 100) + '%';
+    $('lbldown').textContent = 'Down ' + Math.round((1 - p) * 100) + '% ▼';
+  }
+
+  const tr = $('track'); tr.textContent = '';
+  const m = Math.max(1, Math.min(14, Math.floor((900 - left) / 60))), bk = Math.min(Math.floor((conf - 0.5) * 10), 4), sk = swingKey(D.swing);
+  let name = 'Not measured yet', bars = 0;
+  if (early) {
+    name = 'Too early'; tr.append(`The first ${WARMUP % 60 ? WARMUP + ' seconds' : WARMUP / 60 + (WARMUP === 60 ? ' minute' : ' minutes')} of an interval can still change too much. The projection starts in `, el('b', null, mmss(WARMUP - (900 - left))), '.');
+  } else if (Lr && Lr.grid && Lr.grid[m]) {
+    const [hit, n] = Lr.grid[m][bk], steady = (h, cc) => (h + 20 * MIDS[bk]) / (cc + 20);
+    const sw = Lr.swing && sk && Lr.swing[sk] ? Lr.swing[sk][bk] : null, swOk = sw && sw[1] >= 30;
+    const r = Math.min(steady(hit, n), swOk ? steady(sw[0], sw[1]) : 1);
+    if (n < 30) { name = 'Unproven'; bars = 1; tr.append(`Only ${n} past case${n === 1 ? '' : 's'} like this (${m} min in, saying ${BUCKETS[bk]}).`); }
+    else {
+      [name, bars] = r < 0.57 ? ['Coin flip', 1] : r < 0.67 ? ['Slight', 2] : r < 0.77 ? ['Moderate', 3] : r < 0.88 ? ['Strong', 4] : ['Very strong', 5];
+      tr.append(`Readings like this (${m} min in, saying ${BUCKETS[bk]}) were right `, el('b', null, Math.round(100 * hit / n) + '%'), ` of the time in ${n.toLocaleString()} past cases`);
+      if (swOk) tr.append(`; with ${sk} swings like now, `, el('b', null, Math.round(100 * sw[0] / sw[1]) + '%'));
+      tr.append('.');
+      if (MIDS[bk] - Math.min(hit / n, swOk ? sw[0] / sw[1] : 1) > 0.07) tr.append(' ', el('span', 'warn', 'It has been overconfident here.'));
+    }
+  } else tr.append('Not measured yet: the model has not been retrained on ' + CN().site + '.');
+  $('rating').textContent = name;
+  [...$('meter').children].forEach((e, i) => e.classList.toggle('on', i < bars));
+  heat(Lr, m, early ? -1 : bk);
+
+  const gap = P - S, swing = P * spread;
+  const sws = $('s_swing'); sws.textContent = D.swing == null ? '–' : (D.swing < 0.7 ? 'Quiet' : D.swing <= 1.3 ? 'Normal' : D.swing <= 2 ? 'Choppy' : 'Wild') + ' ';
+  if (D.swing != null) sws.append(el('small', null, D.swing.toFixed(1) + '× usual'));
+  $('s_lead').textContent = Math.abs(gap) < 0.005 ? 'on the start price' : `$${money(Math.abs(gap))} ${gap > 0 ? 'above' : 'below'} start`;
+  const ty = $('s_typ'); ty.textContent = `±$${money(swing, 0)} `; ty.append(el('small', null, Math.abs(gap) > swing ? 'lead is bigger' : 'lead can flip'));
+  const beta = (Lr && Lr.beta) || {}, hasTilt = ['momentum', 'steady', 'crossings', 'giveback', 'trend', 'streak'].some(k => k in beta),
+        hasSwing = ['burst', 'chop', 'range', 'swing75'].some(k => k in beta);
+  const adj = d => Math.abs(d) < 0.05 ? 'none right now' : `${Math.abs(d).toFixed(1)} pts toward ${d > 0 ? 'Up' : 'Down'}`;
+  $('tiltrow').hidden = !hasTilt || early; if (hasTilt) $('s_tilt').textContent = adj((p - pNoTilt) * 100);
+  $('confrow').hidden = !hasSwing || early;
+  if (hasSwing) { const d = (conf - Math.max(pNoSwing, 1 - pNoSwing)) * 100; $('s_conf').textContent = Math.abs(d) < 0.05 ? 'none right now' : `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} pts confidence`; }
+  $('s_start').textContent = (D.exact ? '' : '~') + money(S);
+  $('basisrow').hidden = !D.start_source;
+  if (D.start_source) { const b = D.basis || 0, sb = $('s_basis'); sb.textContent = (D.start_source === 'contract' ? 'Kalshi contract target ' : 'estimate of the target ');
+    sb.append(el('small', null, Math.abs(b) < 0.005 ? 'price not shifted' : `price shifted ${b > 0 ? '+' : '−'}$${money(Math.abs(b))} to track its index`)); }
+  $('s_now').textContent = money(P); $('s_chg').textContent = `${gap >= 0 ? '+' : ''}${(100 * (P / S - 1)).toFixed(3)}%`;
+  $('s_range').textContent = early ? '–' : `${money(P * Math.exp(mu - 1.645 * spread), 0)} – ${money(P * Math.exp(mu + 1.645 * spread), 0)}`;
+  $('s_vol').textContent = `±$${money(P * st.sg, 0)}`; $('s_volp').textContent = `${(st.sg * 100).toFixed(3)}%`;
+
+  showIntervalResults(D.start, D.results || []);
+  const rc = $('recent'); rc.textContent = '';
+  for (const r of (D.results || [])) rc.append(el('span', 'chip ' + r.result, clock(r.start) + ' ' + (r.result === 'UP' ? '▲' : r.result === 'DOWN' ? '▼' : '–')));
+  if (!rc.childNodes.length) rc.append(el('span', 'chip', 'none yet'));
+  draw(st);
+}
+let intervalResultsKey = '';
+function showIntervalResults(current, results) {
+  const byStart = new Map(results.map(r => [r.start, r.result]));
+  const recent = [5, 4, 3, 2, 1].map(back => { const s = current - back * 900; return [s, byStart.get(s)]; });
+  const key = JSON.stringify(recent);
+  if (key === intervalResultsKey) return;
+  intervalResultsKey = key;
+  const labels = { UP: 'Up', DOWN: 'Down', FLAT: 'Flat' };
+  $('intervalResults').replaceChildren(...recent.map(([s, result]) => {
+    const chip = el('span', 'chip' + (labels[result] ? ' ' + result : ''), labels[result] || '–');
+    chip.title = clock(s) + '–' + clock(s + 900) + ' · ' + (labels[result] || 'Unavailable');
+    return chip;
+  }));
+}
+
+// ---- chart layers (remembered in this app)
+const LAYERS = [['c_price', 'Price'], ['c_avg', '60s average (Kalshi settles on this)'], ['c_start', 'Start'], ['c_cone', 'Likely range (50% / 90%)'],
+  ['c_paths', 'Example paths'], ['c_light', 'Light colour'], ['c_heat', 'Orders so far'], ['c_ahead', 'Resting now'], ['c_bars', 'Size at each price'],
+  ['c_walls', 'Largest orders'], ['c_volume', 'Trade volume'], ['c_mine', 'My entries'], ['c_grid', 'Grid']];
+const F = {}; LAYERS.forEach(([k]) => F[k] = true);
+try { const s = JSON.parse(localStorage.getItem('gl_layers') || '{}'); for (const k in F) if (typeof s[k] === 'boolean') F[k] = s[k]; } catch (e) { /* defaults */ }
+function layerButtons() {
+  const bar = $('filters'); bar.textContent = ''; bar.append(el('span', 'grp', 'Chart'));
+  for (const [k, label] of LAYERS) { const b = el('button', 'tg', label); b.type = 'button'; b.tabIndex = -1; b.dataset.k = k; b.setAttribute('aria-pressed', String(F[k])); bar.append(b); }
+}
+$('filters').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  F[b.dataset.k] = !F[b.dataset.k];
+  try { localStorage.setItem('gl_layers', JSON.stringify(F)); } catch (x) { /* not remembered */ }
+  layerButtons(); update();
+});
+// buttons never keep the keyboard, so the arrow keys always go to the hotkeys
+document.addEventListener('mouseup', () => { const a = document.activeElement; if (a && a.tagName === 'BUTTON' && a.id !== 'armed' && a.id !== 'save') a.blur(); });
+$('tabs').addEventListener('click', e => {
+  const t = e.target.dataset.tab; if (!t) return;
+  $('root').dataset.tab = t; $('tabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); update();
+});
+
+function draw(st) {
+  const cv = $('chart'), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  if (!st) { g.font = MONO; g.fillStyle = MUTED; g.textBaseline = 'top'; g.fillText(D && D.error ? 'Waiting for data: ' + D.error : 'Waiting for ' + CN().site + '…', 16, 16); return; }
+  const BK = CD && CD.d && CD.d.start === D.start && Date.now() - CD.at < 30000 ? CD.d : null;
+  const rows = BK && BK.bin && BK.heat || [], last = rows[rows.length - 1], bin = BK && BK.bin;
+  const gut = F.c_bars && last ? 70 : 0;
+  const volH = F.c_volume ? Math.min(90, Math.round((h - 50) * 0.25)) : 0;
+  const L = 72, R = 118 + gut, T = 18, B = 30 + volH, pw = w - L - R, ph = h - T - B, x1 = L + pw, ax = x1 + gut;
+  if (pw < 60 || ph < 60) return;
+  const { now, left, P, S, sg, mu } = st, t0 = D.start;
+  const band = (z, sec) => P * Math.exp((left > 0 ? mu * sec / left : 0) + z * sg * Math.sqrt(Math.max(0, sec) / 60));
+
+  let lo = Math.min(S, P), hi = Math.max(S, P);
+  if (left > 0) { lo = Math.min(lo, band(-1.645, left)); hi = Math.max(hi, band(1.645, left)); }
+  for (const [t, p] of D.ticks) if (t >= t0) { lo = Math.min(lo, p); hi = Math.max(hi, p); }
+  const pad = (hi - lo) * 0.14 || P * 0.0004; lo -= pad; hi += pad;
+  yr = yr && yr.k === t0 ? { k: t0, lo: yr.lo + (lo - yr.lo) * 0.25, hi: yr.hi + (hi - yr.hi) * 0.25 } : { k: t0, lo, hi };
+  const X = t => L + (t - t0) / 900 * pw, Y = p => T + (yr.hi - p) / (yr.hi - yr.lo) * ph;
+  const yS = Y(S), xN = X(now);
+
+  // grid
+  g.font = MONO; g.lineWidth = 1; g.textBaseline = 'middle';
+  const raw = (yr.hi - yr.lo) / 6, mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 5, 10].map(k => k * mag).find(v => v >= raw);
+  g.strokeStyle = GRID; g.fillStyle = MUTED; g.textAlign = 'left';
+  for (let v = Math.ceil(yr.lo / step) * step; v < yr.hi; v += step) {
+    const y = Math.round(Y(v)) + 0.5; if (F.c_grid) { g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke(); }
+    if (Math.abs(y - yS) > 12 && Math.abs(y - Y(P)) > 12) g.fillText(money(v, step < 1 ? 2 : 0), ax + 10, y);
+  }
+  g.textBaseline = 'top';
+  for (let k = 0; k <= 15; k += 5) {
+    const x = Math.round(X(t0 + k * 60)) + 0.5; g.strokeStyle = k % 15 ? GRID : RULE;
+    if (F.c_grid) { g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); }
+    g.textAlign = k === 0 ? 'left' : k === 15 ? 'right' : 'center'; g.fillText(clock(t0 + k * 60), x, T + ph + 10);
+  }
+
+  // resting orders (from the light's order book)
+  if (last && (F.c_heat || F.c_ahead || F.c_bars)) {
+    const vlo = yr.lo, vhi = yr.hi, bh = Math.max(1, ph * bin / (vhi - vlo));
+    const seen = last[3].filter((v, k) => v > 0 && last[2] + k * bin + bin > vlo && last[2] + k * bin < vhi).sort((a, b) => a - b);
+    const ref = seen.length ? Math.max(10, seen[Math.floor(seen.length * 0.97)]) : 10;
+    const bands = (snap, xa, xb, dim) => {
+      const [, mid, base, sizes] = snap;
+      for (let k = 0; k < sizes.length; k++) {
+        const v = sizes[k], pr = base + k * bin; if (!v || pr + bin < vlo || pr > vhi) continue;
+        g.fillStyle = rgba(pr + bin / 2 < mid ? UP : DN, Math.pow(Math.min(1, v / ref), 0.7) * 0.6 * dim);
+        g.fillRect(xa, Y(pr + bin), xb - xa, bh + 0.5);
+      }
+    };
+    g.save(); g.beginPath(); g.rect(L, T, pw + gut, ph); g.clip();
+    if (F.c_heat) for (let i = 0; i < rows.length; i++) {
+      const xa = Math.max(L, X(rows[i][0])), xb = Math.min(xN, i + 1 < rows.length ? X(rows[i + 1][0]) : xN);
+      if (xb > xa) bands(rows[i], xa, xb + 0.5, 1);
+    }
+    if (F.c_ahead && left > 0) bands(last, xN, x1, 0.4);
+    if (gut) {
+      let top = 1;
+      last[3].forEach((v, k) => { const pr = last[2] + k * bin; if (pr + bin > vlo && pr < vhi && v > top) top = v; });
+      last[3].forEach((v, k) => {
+        const pr = last[2] + k * bin; if (!v || pr + bin < vlo || pr > vhi) return;
+        g.fillStyle = rgba(pr + bin / 2 < last[1] ? UP : DN, 0.75);
+        g.fillRect(x1 + 4, Y(pr + bin) + 0.5, Math.max(1, (gut - 8) * v / top), Math.max(1, bh - 1));
+      });
+    }
+    g.restore();
+  }
+
+  if (st.early) {
+    const xw = Math.round(X(t0 + WARMUP)) + 0.5;
+    g.fillStyle = MUTED; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('projection starts', xw + 6, T + 8);
+  }
+  // likely range and example paths
+  if (left > 0 && !st.early) {
+    const N = 48, cone = z => { g.beginPath();
+      for (let i = 0; i <= N; i++) { const s = left * i / N; g.lineTo(X(now + s), Y(band(z, s))); }
+      for (let i = N; i >= 0; i--) { const s = left * i / N; g.lineTo(X(now + s), Y(band(-z, s))); }
+      g.closePath(); g.fill(); };
+    for (const [col, y0, y1] of [[UP, T, yS], [DN, yS, T + ph]]) {
+      if (y1 <= y0 || !F.c_cone) continue;
+      g.save(); g.beginPath(); g.rect(xN, Math.max(T, y0), L + pw - xN, Math.min(T + ph, y1) - Math.max(T, y0)); g.clip();
+      g.fillStyle = rgba(col, 0.12); cone(1.645); g.fillStyle = rgba(col, 0.16); cone(0.674); g.restore();
+    }
+    if (wKey !== t0) { buildPaths(t0); wKey = t0; }
+    const sNow = now - t0, sgS = sg / Math.sqrt(60);
+    g.save(); g.beginPath(); g.rect(xN, T, L + pw - xN, ph); g.clip(); g.lineWidth = 1;
+    for (const wk of F.c_paths ? W : []) {
+      const base = wAt(wk, sNow), end = P * Math.exp(mu + sgS * (wk[180] - base));
+      g.strokeStyle = rgba(end > S ? UP : DN, 0.3); g.beginPath(); g.moveTo(xN, Y(P));
+      for (let s = Math.ceil(sNow / 5) * 5; s <= 900; s += 5) g.lineTo(X(t0 + s), Y(P * Math.exp(mu * (s - sNow) / left + sgS * (wAt(wk, s) - base))));
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  // start price
+  g.fillStyle = MUTED; g.textAlign = 'left'; g.textBaseline = 'middle';
+  if (F.c_start) {
+    g.setLineDash([5, 5]); g.strokeStyle = MUTED; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(L, Math.round(yS) + 0.5); g.lineTo(L + pw, Math.round(yS) + 0.5); g.stroke(); g.setLineDash([]);
+    g.fillText('start ' + money(S), ax + 10, yS);
+  }
+  // price so far
+  g.lineJoin = 'round'; g.beginPath();
+  let first = true;
+  for (const [t, p] of D.ticks) { if (t < t0 || t > now) continue; first ? g.moveTo(X(t), Y(p)) : g.lineTo(X(t), Y(p)); first = false; }
+  first ? g.moveTo(xN, Y(P)) : g.lineTo(xN, Y(P));
+  if (F.c_price) { g.strokeStyle = BG; g.lineWidth = 4.5; g.stroke(); g.strokeStyle = PAPER; g.lineWidth = 2; g.stroke(); }
+  // the 60-second average Kalshi settles on
+  let AVGP = null;
+  if (F.c_avg) {
+    const tk = D.ticks.filter(([t]) => t >= t0 && t <= now); let j = 0, sum = 0;
+    g.beginPath();
+    tk.forEach(([t, p], i) => { sum += p; while (tk[j][0] < t - 60) { sum -= tk[j][1]; j++; } AVGP = sum / (i - j + 1); i ? g.lineTo(X(t), Y(AVGP)) : g.moveTo(X(t), Y(AVGP)); });
+    g.strokeStyle = BG; g.lineWidth = 4.5; g.stroke(); g.strokeStyle = WARN; g.lineWidth = 2; g.stroke();
+  }
+  // the light's colour over time
+  if (F.c_light && BK) {
+    const Ls = BK.lights || [];
+    for (let i = 0; i < Ls.length; i++) {
+      const xa = X(Ls[i][0]), xb = i + 1 < Ls.length ? X(Ls[i + 1][0]) : xN;
+      g.fillStyle = Ls[i][1] === 'wait' ? 'rgba(255,255,255,.12)' : Ls[i][1] === 'green' ? UP : Ls[i][1] === 'red' ? DN : WARN;
+      g.fillRect(xa, T + ph + 2, Math.max(1, xb - xa + 0.5), 4);
+    }
+  }
+  // largest resting orders
+  if (F.c_walls && BK && BK.walls) {
+    const walls = [...BK.walls.b.map(x => [...x, UP]), ...BK.walls.a.map(x => [...x, DN])], used = [];
+    g.font = MONO; g.textAlign = 'right'; g.textBaseline = 'middle';
+    for (const [pr, size, col] of walls.sort((a, b) => b[1] - a[1])) {
+      const y = Y(pr);
+      if (pr <= yr.lo || pr >= yr.hi || used.length >= 4 || used.some(u => Math.abs(u - y) < 15)) continue;
+      used.push(y);
+      const txt = size.toFixed(1) + ' ' + CN().sym, tw = g.measureText(txt).width + 8;
+      g.fillStyle = LABEL_BG; g.fillRect(x1 - tw - 2, y - 8, tw, 16);
+      g.fillStyle = col; g.fillText(txt, x1 - 6, y);
+    }
+    g.textAlign = 'left';
+  }
+  // where you bought in (your Kalshi fills in this market), drawn as Greenlight's dashboard draws bets
+  const mine = market ? POS.filter(p => p.ticker === market.ticker).map(posInfo) : [];
+  if (F.c_mine && mine.length) {
+    const at = t => { let best = null; for (const q of D.ticks) if (!best || Math.abs(q[0] - t) < Math.abs(best[0] - t)) best = q; return best ? best[1] : P; };
+    const lanes = [];
+    for (const x of mine) for (const f of x.fills) {
+      if (f.t < t0 - 5 || f.t > t0 + 905) continue;
+      const col = x.yes ? UP : DN, px = X(Math.min(Math.max(f.t, t0), t0 + 900)), py = Y(at(f.t));
+      const label = 'You: ' + (x.yes ? 'Up ' : 'Down ') + cents(x.yes ? f.yes : f.no) + (f.count > 1 ? ' ×' + f.count : '') + ' ' + clockS(f.t);
+      g.save();
+      g.strokeStyle = rgba(col, 0.5); g.lineWidth = 1; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(px, T); g.lineTo(px, T + ph); g.stroke(); g.setLineDash([]);
+      g.fillStyle = BG; g.beginPath(); g.arc(px, py, 7.5, 0, 7); g.fill();
+      g.fillStyle = col; g.beginPath();
+      if (!x.yes) { g.moveTo(px - 5, py - 4); g.lineTo(px + 5, py - 4); g.lineTo(px, py + 5); } else { g.moveTo(px - 5, py + 4); g.lineTo(px + 5, py + 4); g.lineTo(px, py - 5); }
+      g.closePath(); g.fill();
+      g.font = MONO; g.textAlign = 'left'; g.textBaseline = 'middle';
+      const tw = g.measureText(label).width + 10, lx = Math.min(Math.max(px - tw / 2, L), x1 - tw);
+      let lane = 0; while (lanes.some(([a, b, l]) => l === lane && lx < b && lx + tw > a)) lane++;
+      lanes.push([lx, lx + tw, lane]);
+      const ly = T + 2 + lane * 18;
+      g.fillStyle = rgba(col, 0.18); g.fillRect(lx, ly, tw, 16);
+      g.fillStyle = col; g.fillText(label, lx + 5, ly + 8.5);
+      g.restore();
+    }
+    // what selling now would bring, top right of the plot
+    const live = mine.filter(x => x.pl != null);
+    if (live.length) {
+      const pl = live.reduce((s, x) => s + x.pl, 0), txt = 'If sold now: ' + usd(pl, true);
+      g.save(); g.font = '700 13px ' + C('--mono'); g.textAlign = 'right'; g.textBaseline = 'middle';
+      const tw = g.measureText(txt).width + 14;
+      g.fillStyle = LABEL_BG; g.fillRect(x1 - tw - 2, T + ph - 26, tw, 22);
+      g.strokeStyle = pl >= 0 ? UP : DN; g.strokeRect(x1 - tw - 2 + 0.5, T + ph - 26 + 0.5, tw - 1, 21);
+      g.fillStyle = pl >= 0 ? UP : DN; g.fillText(txt, x1 - 9, T + ph - 15);
+      g.restore();
+    }
+  }
+  // now marker and price tags
+  g.strokeStyle = rgba(PAPER, 0.22); g.lineWidth = 1; g.beginPath(); g.moveTo(Math.round(xN) + 0.5, T); g.lineTo(Math.round(xN) + 0.5, T + ph); g.stroke();
+  const col = P >= S ? UP : DN;
+  g.fillStyle = rgba(col, 0.25); g.beginPath(); g.arc(xN, Y(P), 8, 0, 7); g.fill();
+  g.fillStyle = col; g.beginPath(); g.arc(xN, Y(P), 3.5, 0, 7); g.fill();
+  const yP = Math.abs(Y(P) - yS) < 13 ? yS + (Y(P) >= yS ? 13 : -13) : Y(P);
+  const tag = (y, fill, text) => { g.fillStyle = fill; g.beginPath(); g.roundRect ? g.roundRect(ax + 5, y - 9, R - gut - 13, 18, 3) : g.rect(ax + 5, y - 9, R - gut - 13, 18); g.fill();
+    g.fillStyle = BG; g.font = '700 ' + MONO; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(text, ax + 10, y + 0.5); };
+  tag(yP, col, money(P));
+  if (AVGP !== null) { let ya = Y(AVGP); if (Math.abs(ya - yP) < 19) ya = yP + (ya >= yP ? 19 : -19); tag(ya, WARN, 'avg ' + money(AVGP)); }
+
+  kalshiGutter(g, L, T, ph, t0);
+  if (volH) drawVolume(g, X, L, x1, h - volH + 2, h - 4, t0);
+}
+// Kalshi's price on the chart's left edge: 100c for Up at the top, 0c at the bottom
+function kalshiGutter(g, L, T, ph, t0) {
+  const K = kalshiQuote(), kq = K && K.q.start === t0 ? K.q : null;
+  g.save(); g.font = MONO; g.textBaseline = 'middle'; g.textAlign = 'right';
+  g.strokeStyle = rgba(WARN, 0.22); g.lineWidth = 2; g.beginPath(); g.moveTo(L, T); g.lineTo(L, T + ph); g.stroke();
+  const yk = kq ? T + (1 - (kq.bid + kq.ask) / 2) * ph : null, yl = kq ? Math.min(T + ph - 14, Math.max(T + 14, yk)) : null;
+  g.fillStyle = MUTED;
+  if (!kq || yl > T + 34) g.fillText('Up 100¢', L - 8, T + 5);
+  if (!kq || yl < T + ph - 34) g.fillText('Up 0¢', L - 8, T + ph - 5);
+  if (kq) {
+    g.fillStyle = rgba(WARN, 0.25); g.beginPath(); g.arc(L, yk, 8, 0, 7); g.fill();
+    g.fillStyle = WARN; g.beginPath(); g.arc(L, yk, 4, 0, 7); g.fill();
+    g.font = '700 ' + MONO; g.fillText('Up ' + Math.round(kq.ask * 100) + '¢', L - 11, yl - 7);
+    g.font = MONO; g.fillStyle = MUTED; g.fillText('Down ' + Math.round((1 - kq.bid) * 100) + '¢', L - 11, yl + 7);
+  }
+  g.restore();
+}
+function drawVolume(g, x, left, right, top, bottom, t0) {
+  const d = HV && Date.now() - HV.at < 30000 ? HV.d : null, step = (d && d.volume_step) || 300;
+  const points = ((d && d.volume) || []).filter(([t]) => t0 < t && t <= t0 + 900);
+  const zero = (top + bottom) / 2;
+  const peak = points.reduce((mx, r) => Math.max(mx, r[3] || 0, r[4] || 0), 0);
+  const scale = (bottom - top - 12) / (2 * (peak || 1));
+  g.save(); g.font = MONO; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 1;
+  g.strokeStyle = GRID; g.beginPath(); g.moveTo(left, zero); g.lineTo(right, zero); g.stroke();
+  g.fillStyle = MUTED; g.fillText('0 ' + CN().sym, right + 8, zero);
+  g.fillStyle = UP; g.fillText('Buys', right + 8, (top + zero) / 2);
+  g.fillStyle = DN; g.fillText('Sells', right + 8, (zero + bottom) / 2);
+  if (points.some(r => r[3] != null || r[4] != null)) {
+    for (const [t, , , buy, sell] of points) {
+      const bs = (Math.ceil(t / step) - 1) * step, xa = Math.max(left, x(bs)), xb = Math.min(right, x(t)), wd = xb - xa;
+      if (wd <= 0) continue;
+      const gp = Math.min(1, wd / 4), bw = wd - gp;
+      if (buy > 0) { g.fillStyle = UP; g.fillRect(xa + gp / 2, zero - buy * scale, bw, buy * scale); }
+      if (sell > 0) { g.fillStyle = DN; g.fillRect(xa + gp / 2, zero, bw, sell * scale); }
+    }
+  } else { g.fillStyle = MUTED; g.fillText('No recorded trade volume', left + 4, (top + zero) / 2); }
+  g.restore();
+}
+
+// ---- order volume totals
+const ovBtc = v => v < 1 ? v.toFixed(2) : v.toFixed(1);
+function ovFill(id, v, words, note) {
+  const box = $(id), [u, d] = box.querySelectorAll('.ovn span');
+  box.classList.toggle('miss', !v);
+  u.textContent = words[0] + ' ' + (v ? ovBtc(v.buy) : '–');
+  d.textContent = words[1] + ' ' + (v ? ovBtc(v.sell) : '–');
+  const total = v ? v.buy + v.sell : 0;
+  box.querySelector('.ovbar i').style.width = total > 0 ? (100 * v.buy / total).toFixed(1) + '%' : '50%';
+  box.querySelector('.ovs').textContent = note;
+}
+function renderOV() {
+  const d = OV && Date.now() - OV.at < 10000 ? OV.d : null;
+  const iv = d && d.interval, l60 = d && d.last60, rest = d && d.resting;
+  let n1 = d ? 'Not available right now' : 'Loading…';
+  if (iv) { const diff = iv.buy - iv.sell; n1 = Math.abs(diff) < 0.05 ? 'About as much bought as sold' : ovBtc(Math.abs(diff)) + ' ' + CN().sym + ' more ' + (diff > 0 ? 'bought than sold' : 'sold than bought'); }
+  ovFill('ov_int', iv, ['Buy', 'Sell'], n1);
+  let n2 = d ? 'Not available right now' : '';
+  if (l60) { const mins = (d.upto - d.start) / 60, ivTotal = iv ? iv.buy + iv.sell : 0;
+    n2 = iv && mins >= 2 && ivTotal > 0 ? ((l60.buy + l60.sell) / (ivTotal / mins)).toFixed(1) + '× this interval’s average pace' : ''; }
+  ovFill('ov_60', l60, ['Buy', 'Sell'], n2);
+  ovFill('ov_rest', rest, ['Buys', 'Sells'], rest ? 'Resting orders can be pulled' : d ? 'Order book not recording right now' : '');
+}
+
+// ---- polling BTC.MicahTML.com (through the main process)
+async function poll() {
+  try {
+    const want = COIN, d = await api.gl('data', want);
+    if (want !== COIN) throw new Error('coin switched');
+    if (d && d.ticks && d.now && d.price != null && (!d.ticks.length || d.now > d.ticks[d.ticks.length - 1][0])) d.ticks = d.ticks.concat([[d.now, d.price]]);
+    if (d && !d.ticks) d.ticks = [];
+    D = d; if (D.now && Date.now() / 1000 - D.now < 8) lastOk = Date.now();
+  } catch (e) { /* the stale banner shows */ }
+  setTimeout(poll, 1000);
+}
+async function side(what, keep) {
+  let ok = false; const want = COIN;
+  try { const d = await api.gl(what, want); if (want === COIN) keep({ d, at: Date.now() }); ok = true; }
+  catch (e) { /* not reachable: the panels say so (ETH.MicahTML.com has no order-volume feed) */ if (what === 'ovol' && want === COIN) keep({ d: {}, at: Date.now() }); }
+  setTimeout(side, ok ? 2000 : 10000, what, keep);
+}
+layerButtons();
+poll();
+side('light', v => { LT = v; });
+side('chart', v => { CD = v; });
+side('ovol', v => { OV = v; renderOV(); });
+side('volume', v => { HV = v; });
+setInterval(update, 250);
+setInterval(renderOV, 2000);
+addEventListener('resize', update);
+</script>
+
+<script>
+// ---------------------------------------------------------------------------------------------------------------
+// Live-trading layout: the hero row (BTC price, Greenlight signal, open position), portfolio value in the corner,
+// and the hotkey bar. Display only: reads what the scripts above already have; never places or changes an order.
+// ---------------------------------------------------------------------------------------------------------------
+let KEY = null;
+async function keyState() { try { KEY = await api.getConfig(); } catch (e) { /* keep last */ } }
+keyState(); setInterval(keyState, 3000);
+const DASH = '–';
+const pp = v => (v * 100).toFixed(1).replace(/\.0$/, '') + ' pts'; // price points: cents per contract
+function heroPrice() {
+  const P = D && D.price, S = D && D.start_price, hc = $('h_chg');
+  $('h_price').textContent = P ? '$' + money(P) : DASH;
+  $('h_src').textContent = D && D.source ? D.source : '';
+  if (P && S) {
+    const g = P - S;
+    hc.textContent = (g >= 0 ? '+' : '−') + '$' + money(Math.abs(g)) + ' (' + (g >= 0 ? '+' : '−') + Math.abs(100 * (P / S - 1)).toFixed(3) + '%)';
+    hc.className = g >= 0 ? 'up' : 'down';
+    $('h_start').textContent = '$' + money(S);
+  } else { hc.textContent = DASH; hc.className = ''; $('h_start').textContent = DASH; }
+}
+function heroSignal() {
+  const N = LT && LT.d && LT.d.now, st = D && D.start;
+  const on = N && N.color && Date.now() - LT.at < 20000 && (N.start == null || N.start === st);
+  const color = on ? N.color : 'off';
+  $('h_sig').className = 'hc hsig s-' + color;
+  $('h_why').textContent = on ? (N.reason || '') + (color === 'wait' && N.wait ? '. Calls start in ' + mmss(N.wait) : '')
+                              : 'The light is off or not reachable on ' + CN().site + '.';
+  const call = $('call'), pct = $('pct');
+  $('h_call').textContent = call.textContent; $('h_call').className = call.className;
+  $('h_pct').textContent = pct.textContent;
+  $('h_pct').className = 'sigpct' + (pct.classList.contains('up') ? ' up' : pct.classList.contains('down') ? ' down' : '');
+}
+function posBlock(x) {
+  const d = el('div', 'pblk');
+  d.append(el('div', 'pside ' + (x.yes ? 'up' : 'down'), (x.yes ? '▲ UP (YES)' : '▼ DOWN (NO)') + ' × ' + x.held + (x.cur ? '' : '  · closed, settling')));
+  const g = el('div', 'pgrid');
+  const cell = (k, v, cls) => { const c = el('div', cls || null); c.append(el('span', null, k), el('b', null, v)); return c; };
+  const diff = x.bid == null ? null : x.bid - x.avg;
+  g.append(cell('Entry', pp(x.avg)),
+           cell('Sell now', x.bid == null ? (x.cur ? 'no bid' : DASH) : pp(x.bid)),
+           cell('Move', diff == null ? DASH : (diff >= 0 ? '+' : '−') + pp(Math.abs(diff)), diff == null ? '' : diff >= 0 ? 'up' : 'down'),
+           cell('P/L if sold now', x.pl == null ? DASH : usd(x.pl, true), 'ppl' + (x.pl == null ? '' : x.pl >= 0 ? ' up' : ' down')));
+  d.append(g, el('div', 'pnote', 'cost ' + usd(x.cost) + ' · worth now ' + (x.worth == null ? DASH : usd(x.worth)) +
+    ' · pays ' + usd(x.held) + ' if ' + (x.yes ? 'Up' : 'Down') + ' wins · before fees'));
+  return d;
+}
+function heroPosition() {
+  const box = $('h_pos'), list = POS.map(posInfo).sort((a, b) => b.cur - a.cur);
+  const hasKey = !!(KEY && KEY.keyId && KEY.hasKey), keyBad = POS_ERR && /PEM|private key|DECODER|asn1/i.test(POS_ERR);
+  const ph = (main, small) => { const p = el('div', 'ph'); p.append(main); if (small) p.append(el('small', null, small)); return p; };
+  $('h_posmkt').textContent = market ? market.ticker : '';
+  box.textContent = '';
+  if (!KEY) box.append(ph('Loading…'));
+  else if (!hasKey) box.append(ph('No API key yet.', 'Paste your Kalshi key in API key setup (right) to see your position and profit or loss here.'));
+  else if (!list.length && keyBad) box.append(ph('Your saved API key won’t load.', 'Paste the private key again in API key setup (right); the position, entry and profit or loss show here once it does.'));
+  else if (!list.length && POS_ERR) box.append(ph('Positions not loading right now.', POS_ERR));
+  else if (!list.length) box.append(ph('Flat: no open ' + CN().sym + ' 15m position.', 'Entry price and profit or loss if sold now appear here after a fill.'));
+  else {
+    list.slice(0, 2).forEach(x => box.append(posBlock(x)));
+    if (list.length > 2) box.append(el('div', 'pnote', '+' + (list.length - 2) + ' more under All positions'));
+  }
+  return { list, hasKey, keyBad };
+}
+function heroPortfolio(info) {
+  const pf = $('pf_total'), pd = $('pf_detail'), cash = window.BAL, list = info.list;
+  if (!info.hasKey) { pf.textContent = DASH; pd.textContent = 'paste API key'; return; }
+  if (cash == null || !Number.isFinite(cash)) { pf.textContent = DASH; pd.textContent = info.keyBad ? 'key won’t load' : POS_ERR ? 'not loading' : 'loading'; return; }
+  let posv;
+  if (list.every(x => x.worth != null)) posv = list.reduce((s, x) => s + x.worth, 0);
+  else if (window.PFV != null && Number.isFinite(window.PFV)) posv = window.PFV;
+  else posv = list.reduce((s, x) => s + (x.worth != null ? x.worth : x.cost), 0);
+  pf.textContent = usd(cash + posv);
+  pd.textContent = 'cash ' + usd(cash) + ' + positions ' + usd(posv);
+}
+function hero() {
+  try {
+    heroPrice(); heroSignal(); heroPortfolio(heroPosition());
+    $('hotbar').classList.toggle('armed', armed);
+  } catch (e) { console.error('hero', e && e.message); }
+}
+hero(); setInterval(hero, 250);
+
+// ---- Bitcoin / Ethereum switch. Switching always disarms first and clears everything shown for the old coin,
+// so no hotkey can act on a coin you are not looking at. Hotkeys, X-to-close and arming work the same on both.
+function coinLabels() {
+  const k = CN();
+  document.querySelectorAll('.cs-sym').forEach(e => { e.textContent = k.sym; });
+  document.querySelectorAll('.cs-name').forEach(e => { e.textContent = k.name; });
+  document.querySelectorAll('.cs-site').forEach(e => { e.textContent = k.site; });
+  document.querySelectorAll('#coinsw button').forEach(b => b.classList.toggle('on', b.dataset.coin === COIN));
+  document.title = 'Kalshi ' + k.sym + ' Hotkeys';
+}
+function setCoin(c) {
+  if (!COINS[c] || c === COIN) return;
+  if (busy) return log('An order is in flight - switch coin when it finishes', 'muted');
+  setArmed(false);
+  COIN = c; try { localStorage.setItem('coin', c); } catch (e) { /* not remembered */ }
+  market = null; LQ = null; POS = []; FILLS = []; POS_ERR = null;
+  D = null; LT = null; CD = null; OV = null; HV = null; yr = null; heatKey = null; intervalResultsKey = ''; lastOk = 0;
+  $('mkt').textContent = 'Loading...'; $('yes').textContent = '-'; $('no').textContent = '-'; $('status').textContent = 'connecting';
+  // blank every number from the old coin until the new coin's first reading arrives
+  ['s_start', 's_now', 's_range', 's_vol', 'h_price', 'h_start', 'h_chg', 'rating', 's_swing', 's_lead', 's_typ'].forEach(id => { $(id).textContent = '\u2013'; });
+  ['s_chg', 's_volp', 'intervalResults', 'recent'].forEach(id => { $(id).textContent = ''; });
+  $('call').textContent = 'Waiting'; $('call').className = 'dir'; $('pct').textContent = '--'; $('pct').className = 'big';
+  $('barfill').style.width = '50%'; $('track').textContent = 'Waiting for the first price reading.';
+  [...$('meter').children].forEach(e => e.classList.remove('on'));
+  coinLabels(); renderPositions(); renderOV(); update();
+  log('Switched to ' + CN().name + ' (' + CN().sym + ' 15m) - disarmed', 'muted');
+  refresh();
+}
+$('coinsw').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setCoin(b.dataset.coin); });
+coinLabels();
+</script>
+<style>
+/* ---- settings panel ---- */
+.setbtn { padding: 5px 12px; }
+.smodal { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.62); display: flex; align-items: flex-start; justify-content: center; padding: 36px 0; }
+.spanel { width: 800px; max-width: calc(100vw - 40px); max-height: calc(100vh - 72px); overflow-y: auto; background: var(--card); border: 1px solid #2c323c; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+.spanel h3 { margin: 0; padding: 10px 16px 4px; font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border-top: 1px solid var(--line); }
+.shead { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 16px; font-weight: 800; font-size: 16px; }
+.shead small { font-weight: 400; font-size: 12px; color: var(--muted); text-align: right; }
+.sgrid { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 10px; align-items: center; padding: 4px 16px 12px; font-size: 13px; }
+.kbtn { min-width: 130px; font-family: var(--mono); }
+.kbtn.cap { background: rgba(232,184,74,.18); border-color: var(--warn); color: var(--warn); }
+.spanel input[type=number] { width: 90px; }
+.spanel input[type=checkbox] { width: auto; vertical-align: middle; }
+.spanel select { width: auto; }
+.arow { display: flex; gap: 8px; align-items: center; }
+.snote { color: var(--muted); font-size: 12px; padding: 0 16px 6px; }
+.smsg { color: var(--warn); font-size: 13px; padding: 6px 16px; min-height: 1.6em; border-top: 1px solid var(--line); }
+.smsg.err { color: var(--down); }
+.sfoot { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--card); }
+.sfoot .grow { flex: 1; }
+.sfoot .smsg { border-top: 0; padding: 0 8px; min-height: 0; }
+.danger { border-color: rgba(246,70,93,.5); color: var(--down); }
+.hotbar .keys { max-width: 600px; }
+</style>
+<script>
+// ---------------------------------------------------------------------------------------------------------------
+// Settings: remap every hotkey to any key, contract amounts, custom actions (sell half, sell N, fixed-size buys)
+// and an automatic cash-out. Saved in this app (localStorage) so they survive restarts; Reset to defaults restores
+// the original keys. Opening, saving or resetting settings always disarms, and no hotkey acts while the panel is open.
+// Nothing here sends a Kalshi request on its own: actions call the same order functions as the original keys.
+// ---------------------------------------------------------------------------------------------------------------
+const MAX_N = 500;
+const MODS = ['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight', 'OSLeft', 'OSRight'];
+const BASE_KEYS = [['buyUp', 'Buy Up (YES)'], ['buyDown', 'Buy Down (NO)'], ['close', 'Close whole position (coin on screen)'], ['arm', 'Arm / disarm'], ['disarm', 'Disarm']];
+const ACT_TYPES = { sellPct: 'Sell part of position (%)', sellN: 'Sell a number of contracts', buyUpN: 'Buy Up, fixed contracts', buyDownN: 'Buy Down, fixed contracts', closeAll: 'Close whole position' };
+function hkDefaults() {
+  return { v: 1,
+    keys: { buyUp: 'ArrowUp', buyDown: 'ArrowDown', close: 'KeyX', arm: 'KeyA', disarm: 'Escape' },
+    presets: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ({ key: 'Digit' + n, n })),
+    startCount: 1,
+    actions: [{ type: 'sellPct', n: 50, key: 'KeyH' }],
+    auto: { on: false, coin: 'btc', usd: 5 } };
+}
+const clampN = (v, lo, hi, d) => { v = Math.floor(Number(v)); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+function hkClean(s) {
+  const d = hkDefaults(); if (!s || typeof s !== 'object') return d;
+  const str = v => typeof v === 'string' ? v : '';
+  const out = { v: 1, keys: {}, presets: [], startCount: clampN(s.startCount, 1, MAX_N, 1), actions: [], auto: {} };
+  for (const [k] of BASE_KEYS) out.keys[k] = s.keys && typeof s.keys[k] === 'string' ? s.keys[k] : d.keys[k];
+  for (let i = 0; i < 9; i++) { const p = (Array.isArray(s.presets) && s.presets[i]) || d.presets[i]; out.presets.push({ key: str(p.key), n: clampN(p.n, 1, MAX_N, d.presets[i].n) }); }
+  for (const a of (Array.isArray(s.actions) ? s.actions : d.actions).slice(0, 12)) if (a && ACT_TYPES[a.type])
+    out.actions.push({ type: a.type, n: a.type === 'sellPct' ? clampN(a.n, 1, 100, 50) : clampN(a.n, 1, MAX_N, 1), key: str(a.key) });
+  const au = s.auto || {};
+  out.auto = { on: !!au.on, coin: COINS[au.coin] ? au.coin : 'btc', usd: Number(au.usd) > 0 ? Math.min(100000, Math.round(Number(au.usd) * 100) / 100) : 5 };
+  return out;
+}
+function keyLabel(code) {
+  if (!code) return '';
+  const m = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Space: 'Space', Enter: 'Enter',
+    Backspace: 'Backspace', Tab: 'Tab', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'",
+    Comma: ',', Period: '.', Slash: '/', Backquote: '`', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', ControlLeft: 'Left Ctrl',
+    ControlRight: 'Right Ctrl', AltLeft: 'Left Alt', AltRight: 'Right Alt', MetaLeft: 'Super', MetaRight: 'Right Super', CapsLock: 'Caps Lock',
+    Delete: 'Del', Insert: 'Ins', PageUp: 'PgUp', PageDown: 'PgDn', Home: 'Home', End: 'End', NumpadEnter: 'Num Enter', NumpadAdd: 'Num +',
+    NumpadSubtract: 'Num -', NumpadMultiply: 'Num *', NumpadDivide: 'Num /', NumpadDecimal: 'Num .', ContextMenu: 'Menu' };
+  if (m[code]) return m[code];
+  let r;
+  if ((r = /^Key([A-Z])$/.exec(code))) return r[1];
+  if ((r = /^Digit(\d)$/.exec(code))) return r[1];
+  if ((r = /^Numpad(\d)$/.exec(code))) return 'Num ' + r[1];
+  if ((r = /^Key:(.+)$/.exec(code))) return r[1];
+  return code;
+}
+const codeOf = e => e.code || (e.key && e.key !== 'Unidentified' ? 'Key:' + e.key : '');
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+function actLabel(a) {
+  return a.type === 'sellPct' ? (Number(a.n) === 50 ? 'Sell half' : Number(a.n) >= 100 ? 'Sell all' : 'Sell ' + a.n + '%')
+    : a.type === 'sellN' ? 'Sell ' + a.n : a.type === 'buyUpN' ? 'Buy Up ×' + a.n : a.type === 'buyDownN' ? 'Buy Down ×' + a.n : 'Close all';
+}
+function slots(s) {
+  const out = [];
+  for (const [k, label] of BASE_KEYS) out.push({ id: 'k:' + k, key: s.keys[k], label });
+  s.presets.forEach((p, i) => out.push({ id: 'p:' + i, key: p.key, label: 'Contracts preset ' + (i + 1) + ' (' + p.n + ')' }));
+  s.actions.forEach((a, i) => out.push({ id: 'a:' + i, key: a.key, label: 'custom action ' + (i + 1) + ' (' + actLabel(a) + ')' }));
+  return out;
+}
+function conflicts(s) {
+  const seen = {}, bad = [];
+  for (const x of slots(s)) if (x.key) { if (seen[x.key]) bad.push(keyLabel(x.key) + ' is set for both ' + seen[x.key] + ' and ' + x.label + '.'); else seen[x.key] = x.label; }
+  return bad;
+}
+function setSlotKey(s, id, key) {
+  const [t, k] = id.split(':');
+  if (t === 'k') s.keys[k] = key; else if (t === 'p') s.presets[Number(k)].key = key; else if (t === 'a') s.actions[Number(k)].key = key;
+}
+
+let HS = (() => { try { const s = hkClean(JSON.parse(localStorage.getItem('hk_settings') || 'null')); return conflicts(s).length ? hkDefaults() : s; } catch (e) { return hkDefaults(); } })();
+let KEYMAP = new Map();
+function buildMap() {
+  KEYMAP = new Map();
+  for (const [k] of BASE_KEYS) if (HS.keys[k]) KEYMAP.set(HS.keys[k], { t: k });
+  HS.presets.forEach(p => { if (p.key) KEYMAP.set(p.key, { t: 'preset', n: p.n }); });
+  HS.actions.forEach(a => { if (a.key) KEYMAP.set(a.key, { t: 'action', a }); });
+}
+function armHint() { return HS.keys.arm ? 'press ' + keyLabel(HS.keys.arm) : 'click the arm button'; }
+
+// the one hotkey handler (the original listener calls this)
+let SET_OPEN = false;
+function onHotkey(e) {
+  if (SET_OPEN) return;
+  const ae = document.activeElement;
+  const code = codeOf(e), act0 = KEYMAP.get(code);
+  const trades = !!act0 && ['buyUp', 'buyDown', 'close', 'action'].includes(act0.t);
+  if (ae && (['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName) || ae.isContentEditable)) {
+    if (trades && !e.repeat) log('REFUSED by app: ' + keyLabel(code) + ' went into a text box or menu (' + (ae.id || ae.tagName.toLowerCase()) + '), not to the hotkeys - click an empty part of the app first', 'warn rej');
+    return;
+  }
+  if ((e.ctrlKey || e.altKey || e.metaKey) && !MODS.includes(code)) { // Ctrl/Alt/Super shortcuts never trade
+    if (trades && !e.repeat) log('REFUSED by app: ' + keyLabel(code) + ' was pressed with Ctrl, Alt or Super held - those never trade', 'warn rej');
+    return;
+  }
+  const act = act0; if (!act) return;
+  e.preventDefault();
+  if (act.t === 'buyUp') bet('up');
+  else if (act.t === 'buyDown') bet('down');
+  else if (act.t === 'close') { if (!e.repeat) closePos(); }
+  else if (act.t === 'arm') { if (!e.repeat) setArmed(!armed); }
+  else if (act.t === 'disarm') setArmed(false);
+  else if (act.t === 'preset') { count = act.n; $('count').textContent = count; }
+  else if (act.t === 'action' && !e.repeat) runAction(act.a);
+}
+function runAction(a) {
+  const only = market ? { ticker: market.ticker } : {};
+  if (a.type === 'sellPct') closePos(Object.assign({ frac: Math.min(100, a.n) / 100 }, only), actLabel(a) + ' of position');
+  else if (a.type === 'sellN') closePos(Object.assign({ count: a.n }, only), 'Selling ' + a.n + ' contract' + (a.n === 1 ? '' : 's'));
+  else if (a.type === 'buyUpN') bet('up', a.n);
+  else if (a.type === 'buyDownN') bet('down', a.n);
+  else if (a.type === 'closeAll') closePos();
+}
+
+// hotbar key legend, from the current settings
+function renderKeys() {
+  const box = document.querySelector('.hotbar .keys'); if (!box) return; box.textContent = '';
+  const k = (key, label) => { const s = el('span', 'k'); s.append(el('kbd', null, key ? keyLabel(key) : '–'), label); box.append(s); };
+  k(HS.keys.buyUp, 'Buy Up'); k(HS.keys.buyDown, 'Buy Down'); k(HS.keys.close, 'Close position');
+  if (HS.presets.every((p, i) => p.key === 'Digit' + (i + 1) && p.n === i + 1)) k('Key:1-9', 'Contracts');
+  else HS.presets.filter(p => p.key).forEach(p => k(p.key, '×' + p.n));
+  k(HS.keys.arm, 'Arm / disarm'); k(HS.keys.disarm, 'Disarm');
+  HS.actions.filter(a => a.key).forEach(a => k(a.key, actLabel(a)));
+  if (HS.auto.on) box.append(el('span', 'k up', 'Auto cash-out at ' + usd(HS.auto.usd, true) + ' on ' + COINS[HS.auto.coin].sym + ' (armed only)'));
+}
+
+// ---- automatic cash-out: only while armed, only on the coin it was set for (and while that coin is on screen),
+// only for the position in the current market, using prices the app already has (no extra Kalshi requests).
+// It closes the whole position once; a failed try is retried at most twice, 10 seconds apart.
+let AUTO_DONE = {};
+function autoCheck() {
+  const a = HS.auto;
+  if (!a.on || !armed || SET_OPEN || busy || COIN !== a.coin || !market || POS_ERR) return;
+  const mine = POS.filter(p => p.ticker === market.ticker).map(posInfo);
+  if (!mine.length || mine.some(x => x.pl == null)) return;
+  const pl = mine.reduce((s, x) => s + x.pl, 0);
+  if (!(pl >= a.usd)) return;
+  const key = a.coin + '|' + mine.map(x => x.ticker + (x.yes ? 'Y' : 'N') + x.held).join(',');
+  const st = AUTO_DONE[key] || (AUTO_DONE[key] = { tries: 0, at: 0 });
+  if (st.tries >= 3 || Date.now() - st.at < 10000) return;
+  st.tries++; st.at = Date.now();
+  log('AUTO CASH-OUT: up ' + usd(pl, true) + ' if sold now (target ' + usd(a.usd, true) + ') on ' + CN().sym, 'up');
+  closePos({ ticker: market.ticker }, 'Auto cash-out: closing position');
+}
+
+// ---- the settings panel
+let DRAFT = null, CAP = null, RESET_ARM = false;
+const modal = el('div', 'smodal'); modal.id = 'smodal'; modal.hidden = true;
+const panel = el('div', 'spanel'); panel.id = 'spanel'; modal.append(panel); document.body.append(modal);
+function openSettings() {
+  if (busy) return log('An order is in flight - open settings when it finishes', 'muted');
+  if (armed) log('Settings opened - disarmed', 'muted');
+  setArmed(false);
+  DRAFT = JSON.parse(JSON.stringify(HS)); CAP = null; RESET_ARM = false; SET_OPEN = true;
+  modal.hidden = false; drawSettings('');
+}
+function closeSettings() {
+  SET_OPEN = false; CAP = null; RESET_ARM = false; modal.hidden = true;
+  const ae = document.activeElement; if (ae && ae.blur) ae.blur();
+}
+function drawSettings(msg, err) {
+  const d = DRAFT;
+  const kb = (id, key) => '<button type="button" class="kbtn' + (CAP === id ? ' cap' : '') + '" data-cap="' + id + '">' +
+    (CAP === id ? 'Press any key...' : key ? esc(keyLabel(key)) : 'not set') + '</button><button type="button" data-clear="' + id + '"' + (key ? '' : ' disabled') + '>Clear</button>';
+  const num = (f, v, lo, hi, step) => '<input type="number" min="' + lo + '" max="' + hi + '" step="' + (step || 1) + '" data-f="' + f + '" value="' + esc(v) + '">';
+  let h = '<div class="shead"><span>Settings</span><small>The app is disarmed and hotkeys are off while this is open.<br>Changes apply when you press Save, and are kept between restarts.</small></div>';
+  h += '<h3>Keys</h3><div class="snote">Click a key button, then press any key on the keyboard (click it again to cancel). Each key can do only one thing.</div><div class="sgrid">';
+  for (const [k, label] of BASE_KEYS) h += '<span>' + label + '</span>' + kb('k:' + k, d.keys[k]);
+  h += '</div><h3>Contracts</h3><div class="snote">Buy Up and Buy Down use the contracts shown in the bottom bar. These keys set it, 1 to ' + MAX_N + ' per order.</div><div class="sgrid">';
+  h += '<span>Contracts when the app starts ' + num('start', d.startCount, 1, MAX_N) + '</span><span></span><span></span>';
+  d.presets.forEach((p, i) => { h += '<span>Preset ' + (i + 1) + ': set contracts to ' + num('pn:' + i, p.n, 1, MAX_N) + '</span>' + kb('p:' + i, p.key); });
+  h += '</div><h3>Custom actions</h3><div class="snote">Sells only shrink what you hold in the current 15-minute market of the coin on screen: reduce-only, at the best bid this second, nothing left resting. Percent sells round down but always sell at least 1 contract. Every action needs the app armed.</div><div class="sgrid">';
+  d.actions.forEach((a, i) => {
+    const opts = Object.entries(ACT_TYPES).map(([v, t]) => '<option value="' + v + '"' + (v === a.type ? ' selected' : '') + '>' + t + '</option>').join('');
+    const amt = a.type === 'closeAll' ? '' : num('an:' + i, a.n, 1, a.type === 'sellPct' ? 100 : MAX_N) + (a.type === 'sellPct' ? ' %' : ' contracts');
+    h += '<span class="arow"><select data-f="at:' + i + '">' + opts + '</select>' + amt + '<button type="button" data-del="' + i + '">Remove</button></span>' + kb('a:' + i, a.key);
+  });
+  if (!d.actions.length) h += '<span class="muted">No custom actions.</span><span></span><span></span>';
+  h += '</div><div class="snote">' + (d.actions.length < 12 ? '<button type="button" data-add="1">Add action</button>' : '') + '</div>';
+  h += '<h3>Auto cash-out</h3><div class="snote">Only while the app is armed, and only on the coin chosen here while it is on screen. Once your position in the current market would make at least this much if sold now (best bid, before fees), the app closes that whole position once. It uses prices the app already has, so it adds no Kalshi requests.</div><div class="sgrid">';
+  h += '<label><input type="checkbox" data-f="aon"' + (d.auto.on ? ' checked' : '') + '> Auto cash-out on</label><span></span><span></span>';
+  h += '<span>Coin <select data-f="acoin">' + Object.keys(COINS).map(c => '<option value="' + c + '"' + (c === d.auto.coin ? ' selected' : '') + '>' + COINS[c].name + '</option>').join('') + '</select></span><span></span><span></span>';
+  h += '<span>Cash out when up $ ' + num('ausd', d.auto.usd, 0.01, 100000, 0.01) + '</span><span></span><span></span></div>';
+  h += '<div class="sfoot"><button type="button" data-s="save">Save</button><button type="button" data-s="cancel">Cancel</button><span class="smsg grow' + (err ? ' err' : '') + '">' + esc(msg || '') + '</span>' +
+       '<button type="button" class="danger" data-s="reset">' + (RESET_ARM ? 'Click again to reset everything' : 'Reset to defaults') + '</button></div>';
+  const top = panel.scrollTop; panel.innerHTML = h; panel.scrollTop = top;
+}
+function checkDraft(d) {
+  const int = (v, lo, hi) => String(v).trim() !== '' && Number.isInteger(Number(v)) && Number(v) >= lo && Number(v) <= hi;
+  if (!int(d.startCount, 1, MAX_N)) return 'Contracts when the app starts must be a whole number from 1 to ' + MAX_N + '.';
+  for (let i = 0; i < d.presets.length; i++) if (!int(d.presets[i].n, 1, MAX_N)) return 'Preset ' + (i + 1) + ' must be a whole number of contracts from 1 to ' + MAX_N + '.';
+  for (let i = 0; i < d.actions.length; i++) { const a = d.actions[i];
+    if (a.type !== 'closeAll' && !int(a.n, 1, a.type === 'sellPct' ? 100 : MAX_N)) return 'Custom action ' + (i + 1) + ': ' + (a.type === 'sellPct' ? 'the percent must be a whole number from 1 to 100.' : 'contracts must be a whole number from 1 to ' + MAX_N + '.'); }
+  const u = Number(d.auto.usd);
+  if (!(String(d.auto.usd).trim() !== '' && u >= 0.01 && u <= 100000)) return 'The auto cash-out amount must be at least $0.01.';
+  return conflicts(hkClean(d))[0] || '';
+}
+function saveSettings(note) {
+  const bad = checkDraft(DRAFT);
+  if (bad) return drawSettings(bad, true);
+  const s = hkClean(DRAFT);
+  try { localStorage.setItem('hk_settings', JSON.stringify(s)); } catch (e) { return drawSettings('Could not save: ' + e.message, true); }
+  HS = s; AUTO_DONE = {}; setArmed(false); buildMap(); renderKeys();
+  log((note || 'Settings saved') + ' - disarmed', 'muted');
+  closeSettings();
+}
+panel.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (CAP && !(b && b.dataset.cap)) { CAP = null; if (!b) return drawSettings(''); }
+  if (!b) return;
+  if (b.dataset.s !== 'reset') RESET_ARM = false;
+  if (b.dataset.cap) { CAP = CAP === b.dataset.cap ? null : b.dataset.cap; return drawSettings(CAP ? 'Press the key you want. Click the button again to cancel.' : ''); }
+  if (b.dataset.clear) { setSlotKey(DRAFT, b.dataset.clear, ''); return drawSettings('Key cleared. Save to keep it.'); }
+  if (b.dataset.del) { DRAFT.actions.splice(Number(b.dataset.del), 1); return drawSettings('Action removed. Save to keep it.'); }
+  if (b.dataset.add) { DRAFT.actions.push({ type: 'sellPct', n: 50, key: '' }); return drawSettings('Action added: choose what it does and give it a key, then Save.'); }
+  if (b.dataset.s === 'save') return saveSettings();
+  if (b.dataset.s === 'cancel') return closeSettings();
+  if (b.dataset.s === 'reset') {
+    if (!RESET_ARM) { RESET_ARM = true; return drawSettings('This puts back the original keys, contracts 1 to 9, the Sell half action on H and auto cash-out off. Click again to confirm.', true); }
+    DRAFT = hkDefaults(); RESET_ARM = false; return saveSettings('Settings reset to defaults');
+  }
+});
+panel.addEventListener('input', e => {
+  const f = e.target.dataset && e.target.dataset.f; if (!f) return;
+  const v = e.target.value, [t, i] = f.split(':');
+  if (t === 'start') DRAFT.startCount = v;
+  else if (t === 'pn') DRAFT.presets[Number(i)].n = v;
+  else if (t === 'an') DRAFT.actions[Number(i)].n = v;
+  else if (t === 'ausd') DRAFT.auto.usd = v;
+});
+panel.addEventListener('change', e => {
+  const f = e.target.dataset && e.target.dataset.f; if (!f) return;
+  const [t, i] = f.split(':');
+  if (t === 'at') { const a = DRAFT.actions[Number(i)]; a.type = e.target.value; a.n = a.type === 'sellPct' ? 50 : 1; drawSettings(''); }
+  else if (t === 'aon') DRAFT.auto.on = e.target.checked;
+  else if (t === 'acoin') DRAFT.auto.coin = e.target.value;
+});
+// while the panel is open: the next key press goes to the key being set; nothing reaches the hotkeys
+window.addEventListener('keydown', e => {
+  if (!SET_OPEN) return;
+  if (CAP) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.repeat) return;
+    const code = codeOf(e), id = CAP; CAP = null;
+    if (!code) return drawSettings('That key cannot be used. Try another.', true);
+    const other = slots(DRAFT).find(x => x.key === code && x.id !== id);
+    if (other) return drawSettings(keyLabel(code) + ' is already set for ' + other.label + '. Clear that one first, or pick another key.', true);
+    setSlotKey(DRAFT, id, code);
+    return drawSettings('Set to ' + keyLabel(code) + '. Save to keep it.');
+  }
+  const t = document.activeElement && document.activeElement.tagName;
+  if (e.key === 'Escape' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(t)) { e.preventDefault(); e.stopImmediatePropagation(); closeSettings(); }
+}, true);
+modal.addEventListener('mousedown', e => { if (e.target === modal) closeSettings(); });
+
+buildMap();
+count = HS.startCount; $('count').textContent = count;
+renderKeys(); setArmed(false);
+$('setbtn').onclick = openSettings;
+setInterval(autoCheck, 500);
+// key presses only reach the app while its window has the keyboard; say when that changes while armed
+window.addEventListener('blur', () => { if (armed) log('App window lost the keyboard - key presses go to another window until you click back in here', 'warn'); });
+window.addEventListener('focus', () => { if (armed) log('App window has the keyboard again', 'muted'); });
+</script>
+</body></html>
