@@ -4,7 +4,8 @@ Minimal Electron app for betting on Kalshi's 15-minute Bitcoin up-or-down market
 
 The screen shows, for the coin you pick: the price against the interval's start, the model's projection next to
 Kalshi's own odds, your open position and profit or loss, a chart of this interval (price, likely range, order book,
-largest orders, trade volume, your entries), order volume, and a track record of how often the projection was right.
+largest orders, trade volume, your entries), order volume, and how confident the projection is, based on how often
+similar readings were right before.
 Chart and model data come read-only from BTC.MicahTML.com or ETH.MicahTML.com; prices, positions and orders come
 straight from Kalshi.
 
@@ -76,7 +77,9 @@ Real money in Production mode. Use Demo (demo.kalshi.co keys) to try it first.
 - Remap every hotkey (Buy Up, Buy Down, Close, Arm/disarm, Disarm, the nine contract presets, custom actions) to any key. A key can only do one thing; the panel refuses duplicates.
 - Contracts: what each preset key sets (1 to 500 per order) and the contracts at start (default 1).
 - Custom actions: sell a percent of the position (default: Sell half on H), sell a number of contracts, buy Up/Down a fixed number, close all. Sells are reduce-only, immediate-or-cancel, current market of the coin on screen only.
-- Auto cash-out: off by default. When on, fires only while armed and only on the chosen coin while it is on screen; closes the current position once when "if sold now" profit reaches the set dollar amount.
+- Auto cash-out: off by default. When on, fires only while armed and only on the chosen coin while it is on screen; closes the current position once when it is up the set number of points: the best bid you could sell at now,
+  minus your average entry price, in cents per contract (bought at 40c with a 10-point target, it sells at a 50c bid).
+  Before fees. An auto cash-out saved by version 0.1.1 or earlier (set in dollars) comes back switched off: set the points and turn it on again.
 - Opening, saving or resetting settings disarms; hotkeys are off while the panel is open; typing in any field never triggers a hotkey. Saved in the app's local storage; "Reset to defaults" restores the original keys.
 
 ## Keys and privacy
