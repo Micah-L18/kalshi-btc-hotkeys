@@ -71,6 +71,19 @@ details.card[open] > summary { border-bottom: 1px solid var(--line); }
 .kv dd { margin: 0; font-family: var(--mono); font-size: 13px; text-align: right; }
 .kv dd small { color: var(--faint); font-size: 12px; }
 .stats { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.chartcard > h2.ivh { display: flex; align-items: center; gap: 10px; }
+.ivh small { font: 400 12px var(--sans); letter-spacing: 0; text-transform: none; color: var(--faint); }
+.ivnav { margin-left: auto; display: flex; gap: 4px; }
+.ivnav button, .near button { font: 500 11px var(--sans); letter-spacing: 0; text-transform: none; padding: 1px 8px; border-radius: 4px; border: 1px solid var(--line); background: #1a1e25; color: var(--text); cursor: pointer; }
+.ivnav button:disabled { opacity: .3; cursor: default; }
+#iv_live { border-color: rgba(232,184,74,.6); color: var(--warn); }
+.page.past .chartcard .stats:not(.pstats), .page.past .ovol { display: none; }
+.page.past .chartcard > h2.ivh { color: var(--warn); }
+.near { display: inline-flex; gap: 3px; margin-left: 4px; vertical-align: 1px; }
+.near button { padding: 0 5px; font: 500 11px var(--mono); color: var(--muted); }
+.near button.on { border-color: rgba(232,184,74,.6); color: var(--warn); }
+#intervalResults .chip { cursor: pointer; }
+#hrows tr.go { cursor: pointer; } #hrows tr.go:hover td { background: rgba(255,255,255,.03); }
 .stats > div { flex: 1 1 130px; padding: 8px 14px; border-right: 1px solid var(--line); }
 .stats > div:last-child { border-right: 0; }
 .stats span { display: block; color: var(--muted); font-size: 12px; }
@@ -242,7 +255,13 @@ header .clock { margin-left: auto; }
 
 <main class="main">
   <section class="card chartcard">
-    <h2>This interval</h2>
+    <h2 class="ivh"><span id="iv_title">This interval</span><small id="iv_note"></small><span class="ivnav"><button type="button" id="iv_prev" tabindex="-1" title="Previous interval">&#9664; Earlier</button><button type="button" id="iv_next" tabindex="-1" title="Next interval" disabled>Later &#9654;</button><button type="button" id="iv_live" tabindex="-1" hidden>Back to live</button></span></h2>
+    <div class="stats pstats" id="pstats" hidden>
+      <div><span>Kalshi target</span><b id="p_target">&ndash;</b></div>
+      <div><span>Close</span><b id="p_close">&ndash;</b><small id="p_move"></small></div>
+      <div><span>Market went</span><b id="p_result">&ndash;</b></div>
+      <div class="poscell"><span>Your trades</span><b id="p_you">&ndash;</b><small id="p_youn"></small></div>
+    </div>
     <div class="stats">
       <div><span>Likely finish (9 in 10)</span><b id="s_range">&ndash;</b></div>
       <div><span>Typical 1-min move</span><b id="s_vol">&ndash;</b><small id="s_volp"></small></div>
@@ -256,7 +275,7 @@ header .clock { margin-left: auto; }
       <div class="ovg">
         <div class="ov miss" id="ov_int"><div class="ovk">Traded this interval</div><div class="ovn"><span class="up">Buy &ndash;</span><span class="down">Sell &ndash;</span></div><div class="ovbar"><i></i></div><div class="ovs"></div></div>
         <div class="ov miss" id="ov_60"><div class="ovk">Traded in the last 60 seconds</div><div class="ovn"><span class="up">Buy &ndash;</span><span class="down">Sell &ndash;</span></div><div class="ovbar"><i></i></div><div class="ovs"></div></div>
-        <div class="ov miss" id="ov_rest"><div class="ovk">Resting within $50 now</div><div class="ovn"><span class="up">Buys &ndash;</span><span class="down">Sells &ndash;</span></div><div class="ovbar"><i></i></div><div class="ovs"></div></div>
+        <div class="ov miss" id="ov_rest"><div class="ovk">Resting within <span class="near" id="near"></span></div><div class="ovn"><span class="up">Buys &ndash;</span><span class="down">Sells &ndash;</span></div><div class="ovbar"><i></i></div><div class="ovs"></div></div>
       </div>
     </div>
   </section>
@@ -668,7 +687,7 @@ function showIntervalResults(current, results) {
   const labels = { UP: 'Up', DOWN: 'Down', FLAT: 'Flat' };
   $('intervalResults').replaceChildren(...recent.map(([s, result]) => {
     const chip = el('span', 'chip' + (labels[result] ? ' ' + result : ''), labels[result] || '–');
-    chip.title = clock(s) + '–' + clock(s + 900) + ' · ' + (labels[result] || 'Unavailable');
+    chip.title = clock(s) + '–' + clock(s + 900) + ' · ' + (labels[result] || 'Unavailable') + ' · click to view'; chip.dataset.s = s;
     return chip;
   }));
 }
@@ -678,13 +697,13 @@ const LAYERS = [['c_price', 'Price', 'Price so far'], ['c_avg', '60s avg', 'The 
   ['c_start', 'Start', 'Start price of the interval'], ['c_cone', 'Range', 'Likely range to the end (50% and 90%)'],
   ['c_paths', 'Paths', 'Example paths: that much movement, not predictions'], ['c_heat', 'Book', 'Resting orders so far this interval'],
   ['c_ahead', 'Book now', 'Resting orders right now, carried forward'], ['c_bars', 'Depth', 'Size resting at each price'],
-  ['c_walls', 'Big orders', 'Largest resting orders'], ['c_volume', 'Volume', 'Trade volume'], ['c_mine', 'My entries', 'Your fills on this market'],
+  ['c_walls', 'Big orders', 'Largest resting orders'], ['c_volume', 'Volume', 'Trade volume'], ['c_mine', 'My trades', 'Your buys and sells in this market'],
   ['c_grid', 'Grid', 'Grid lines']];
 const F = {}; LAYERS.forEach(([k]) => F[k] = k !== 'c_paths'); // paths start off: busy, and not a prediction
 try { const s = JSON.parse(localStorage.getItem('gl_layers') || '{}'); for (const k in F) if (typeof s[k] === 'boolean') F[k] = s[k]; } catch (e) { /* defaults */ }
 function layerButtons() {
   const bar = $('filters'); bar.textContent = ''; bar.append(el('span', 'grp', 'Chart'));
-  for (const [k, label, tip] of LAYERS) { const b = el('button', 'tg', label); b.title = tip; b.type = 'button'; b.tabIndex = -1; b.dataset.k = k; b.setAttribute('aria-pressed', String(F[k])); bar.append(b); }
+  for (const [k, label, tip] of LAYERS) { if (VIEW != null && !PAST_LAYERS.includes(k)) continue; const b = el('button', 'tg', label); b.title = tip; b.type = 'button'; b.tabIndex = -1; b.dataset.k = k; b.setAttribute('aria-pressed', String(F[k])); bar.append(b); }
 }
 $('filters').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -695,6 +714,7 @@ $('filters').addEventListener('click', e => {
 // buttons never keep the keyboard, so the arrow keys always go to the hotkeys
 document.addEventListener('mouseup', () => { const a = document.activeElement; if (a && a.tagName === 'BUTTON' && a.id !== 'armed' && a.id !== 'save') a.blur(); });
 function draw(st) {
+  if (VIEW != null) return drawPast();
   const cv = $('chart'), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
   if (!w || !h) return;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
@@ -825,30 +845,15 @@ function draw(st) {
     }
     g.textAlign = 'left';
   }
-  // where you bought in (your Kalshi fills in this market), marked where each fill happened
+  // your trades in this market (buys and sells), marked where each happened
   const mine = market ? POS.filter(p => p.ticker === market.ticker).map(posInfo) : [];
-  if (F.c_mine && mine.length) {
+  const lf = LIV && market && LIV.ticker === market.ticker ? LIV.fills : null;
+  const marks = lf ? tradeMarks(lf) : [].concat(...mine.map(x => x.fills.map(f => ({ t: f.t, buy: true, up: x.yes, n: f.count, px: x.yes ? f.yes : f.no }))));
+  if (F.c_mine && marks.length) {
     const at = t => { let best = null; for (const q of D.ticks) if (!best || Math.abs(q[0] - t) < Math.abs(best[0] - t)) best = q; return best ? best[1] : P; };
-    const lanes = [];
-    for (const x of mine) for (const f of x.fills) {
-      if (f.t < t0 - 5 || f.t > t0 + 905) continue;
-      const col = x.yes ? UP : DN, px = X(Math.min(Math.max(f.t, t0), t0 + 900)), py = Y(at(f.t));
-      const label = 'You: ' + (x.yes ? 'Up ' : 'Down ') + cents(x.yes ? f.yes : f.no) + (f.count > 1 ? ' ×' + f.count : '') + ' ' + clockS(f.t);
-      g.save();
-      g.strokeStyle = rgba(col, 0.5); g.lineWidth = 1; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(px, T); g.lineTo(px, T + ph); g.stroke(); g.setLineDash([]);
-      g.fillStyle = BG; g.beginPath(); g.arc(px, py, 7.5, 0, 7); g.fill();
-      g.fillStyle = col; g.beginPath();
-      if (!x.yes) { g.moveTo(px - 5, py - 4); g.lineTo(px + 5, py - 4); g.lineTo(px, py + 5); } else { g.moveTo(px - 5, py + 4); g.lineTo(px + 5, py + 4); g.lineTo(px, py - 5); }
-      g.closePath(); g.fill();
-      g.font = MONO; g.textAlign = 'left'; g.textBaseline = 'middle';
-      const tw = g.measureText(label).width + 10, lx = Math.min(Math.max(px - tw / 2, L), x1 - tw);
-      let lane = 0; while (lanes.some(([a, b, l]) => l === lane && lx < b && lx + tw > a)) lane++;
-      lanes.push([lx, lx + tw, lane]);
-      const ly = T + 2 + lane * 18;
-      g.fillStyle = rgba(col, 0.18); g.fillRect(lx, ly, tw, 16);
-      g.fillStyle = col; g.fillText(label, lx + 5, ly + 8.5);
-      g.restore();
-    }
+    drawMarks(g, marks, t => [X(Math.min(Math.max(t, t0), t0 + 900)), Y(at(t))], t0, L, x1, T, ph);
+  }
+  if (F.c_mine && mine.length) {
     // what selling now would bring, top right of the plot
     const live = mine.filter(x => x.pl != null);
     if (live.length) {
@@ -858,6 +863,18 @@ function draw(st) {
       g.fillStyle = LABEL_BG; g.fillRect(x1 - tw - 2, T + ph - 26, tw, 22);
       g.strokeStyle = pl >= 0 ? UP : DN; g.strokeRect(x1 - tw - 2 + 0.5, T + ph - 26 + 0.5, tw - 1, 21);
       g.fillStyle = pl >= 0 ? UP : DN; g.fillText(txt, x1 - 9, T + ph - 15);
+      g.restore();
+    }
+  }
+  // the range the 'Resting within' total counts, around the price now
+  if (F.c_ahead && left > 0) {
+    const ya = Math.max(T, Y(P + NEAR)), yb = Math.min(T + ph, Y(P - NEAR)), xb = x1 - 5;
+    if (yb > ya) {
+      g.save(); g.strokeStyle = rgba(WARN, 0.55); g.lineWidth = 1; g.setLineDash([3, 3]);
+      for (const y of [Y(P + NEAR), Y(P - NEAR)]) if (y > T && y < T + ph) { g.beginPath(); g.moveTo(xN, Math.round(y) + 0.5); g.lineTo(xb, Math.round(y) + 0.5); g.stroke(); }
+      g.setLineDash([]); g.lineWidth = 2; g.beginPath(); g.moveTo(xb, ya); g.lineTo(xb, yb); g.stroke();
+      g.font = MONO; g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillStyle = rgba(WARN, 0.8);
+      g.fillText('resting ±$' + NEAR, xb - 4, Math.max(T + 12, ya - 2));
       g.restore();
     }
   }
@@ -952,12 +969,241 @@ async function poll() {
 }
 async function side(what, keep) {
   let ok = false; const want = COIN;
-  try { const d = await api.gl(what, want); if (want === COIN) keep({ d, at: Date.now() }); ok = true; }
+  try { const n = NEAR, d = await api.gl(what, want, what === 'ovol' ? { near: n } : undefined); if (want === COIN && (what !== 'ovol' || n === NEAR)) keep({ d, at: Date.now() }); ok = true; }
   catch (e) { /* not reachable: the panels say so (ETH.MicahTML.com has no order-volume feed) */ if (what === 'ovol' && want === COIN) keep({ d: {}, at: Date.now() }); }
   setTimeout(side, ok ? 2000 : 10000, what, keep);
 }
+// ---------------------------------------------------------------------------------------------------------------
+// Past intervals on the chart. VIEW is null for the live interval, or the start time of a past one. Display only:
+// the hotkeys always trade the live market. Price comes from Coinbase 1-minute candles (plus the feed's finer path
+// for the last hour), the target and result from Kalshi, and your buys and sells from your Kalshi fills.
+// ---------------------------------------------------------------------------------------------------------------
+let VIEW = null, PIV = null, LIV = null, PIVT = null;
+const PAST_LAYERS = ['c_price', 'c_start', 'c_volume', 'c_mine', 'c_grid'];
+const NEARS = [10, 25, 50, 100, 250];
+let NEAR = 50; try { const v = Number(localStorage.getItem('rest_near')); if (NEARS.includes(v)) NEAR = v; } catch (e) { /* default */ }
+const liveStart = () => D && D.start ? D.start : Math.floor(Date.now() / 1000 / 900) * 900;
+const fmtN = n => Number.isInteger(n) ? String(n) : n.toFixed(2);
+const dayLabel = t => new Date(t * 1000).toDateString() === new Date().toDateString() ? '' : new Date(t * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ';
+// Buys and sells from fills: a fill toward Up while holding Down is a Down sell first, and the other way round.
+function tradeMarks(fills) {
+  let q = 0; const out = [];
+  const add = (t, buy, up, n, px) => { if (!(n > 1e-9)) return; const l = out[out.length - 1];
+    if (l && l.buy === buy && l.up === up && t - l.t2 <= 3) { l.px = (l.px * l.n + px * n) / (l.n + n); l.n += n; l.t2 = t; } else out.push({ t, t2: t, buy, up, n, px }); };
+  for (const f of fills) {
+    const no = Number.isFinite(f.no) ? f.no : 1 - f.yes;
+    if (f.side === 'yes') { const c = Math.min(f.n, Math.max(0, -q)); add(f.t, false, false, c, no); add(f.t, true, true, f.n - c, f.yes); q += f.n; }
+    else { const c = Math.min(f.n, Math.max(0, q)); add(f.t, false, true, c, f.yes); add(f.t, true, false, f.n - c, no); q -= f.n; }
+  }
+  return out;
+}
+// Profit or loss on one market from its fills, after fees: known once you are out, or once it has settled.
+function fillsPL(fills, result) {
+  let q = 0, cash = 0, fee = 0;
+  for (const f of fills) { const sd = f.side === 'yes' ? 1 : -1; q += sd * f.n; cash -= sd * f.n * f.yes; fee += f.fee || 0; }
+  if (Math.abs(q) < 1e-9) return cash - fee;
+  return result === 'yes' ? cash + q - fee : result === 'no' ? cash - fee : null;
+}
+function drawMarks(g, marks, pt, t0, L, x1, T, ph) {
+  const lanes = [], maxLane = Math.max(1, Math.floor((ph - 40) / 18)), ks = marks.filter(k => k.t >= t0 - 5 && k.t <= t0 + 905);
+  const hms = t => clockS(t).replace(/\s?[AP]M$/i, '');
+  g.save(); g.font = MONO; g.textAlign = 'left'; g.textBaseline = 'middle';
+  // guide lines first, then labels in lanes along the top, then the markers on top of everything
+  for (const k of ks) { const [px] = pt(k.t); g.strokeStyle = rgba(k.up ? UP : DN, 0.45); g.lineWidth = 1; g.setLineDash(k.buy ? [2, 3] : [1, 4]); g.beginPath(); g.moveTo(px, T); g.lineTo(px, T + ph); g.stroke(); }
+  g.setLineDash([]);
+  for (const k of ks) {
+    const col = k.up ? UP : DN, [px] = pt(k.t);
+    const label = (k.buy ? 'Bought ' : 'Sold ') + (k.up ? 'Up ' : 'Down ') + fmtN(k.n) + ' @ ' + cents(k.px) + ' ' + hms(k.t);
+    const tw = g.measureText(label).width + 10, lx = Math.min(Math.max(px - tw / 2, L), x1 - tw);
+    let lane = 0; while (lanes.some(([a, b, l]) => l === lane && lx < b && lx + tw > a)) lane++;
+    if (lane >= maxLane) continue; // no room for this label: the marker still shows
+    lanes.push([lx, lx + tw, lane]);
+    const ly = T + 2 + lane * 18;
+    if (k.buy) { g.fillStyle = BG; g.fillRect(lx, ly, tw, 16); g.fillStyle = rgba(col, 0.22); g.fillRect(lx, ly, tw, 16); }
+    else { g.fillStyle = LABEL_BG; g.fillRect(lx, ly, tw, 16); g.strokeStyle = rgba(col, 0.7); g.lineWidth = 1; g.strokeRect(lx + 0.5, ly + 0.5, tw - 1, 15); }
+    g.fillStyle = col; g.fillText(label, lx + 5, ly + 8.5);
+  }
+  for (const k of ks) {
+    const col = k.up ? UP : DN, [px, py] = pt(k.t);
+    g.fillStyle = BG; g.beginPath(); g.arc(px, py, 7.5, 0, 7); g.fill();
+    if (k.buy) {
+      g.fillStyle = col; g.beginPath();
+      if (!k.up) { g.moveTo(px - 5, py - 4); g.lineTo(px + 5, py - 4); g.lineTo(px, py + 5); } else { g.moveTo(px - 5, py + 4); g.lineTo(px + 5, py + 4); g.lineTo(px, py - 5); }
+      g.closePath(); g.fill();
+    } else { g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 4.5, 0, 7); g.stroke(); }
+  }
+  g.restore();
+}
+function drawPast() {
+  const cv = $('chart'), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const t0 = VIEW, pv = PIV && PIV.key === COIN + ':' + VIEW ? PIV : null, d = pv && pv.d;
+  const say = txt => { g.font = MONO; g.fillStyle = MUTED; g.textBaseline = 'top'; g.textAlign = 'left'; g.fillText(txt, 16, 16); };
+  if (!d) return say(pv && pv.err ? 'Could not load this interval: ' + pv.err : 'Loading ' + dayLabel(t0) + clock(t0) + '–' + clock(t0 + 900) + '…');
+  const cs = d.candles || [], fine = (pv.fine || []).filter(([t]) => t >= t0 && t <= t0 + 900), m = d.market, S = m && m.strike;
+  if (!cs.length && !fine.length) return say('No price recorded for this interval' + (d.errs.length ? ' (' + d.errs.join('; ') + ')' : ''));
+  const volH = F.c_volume && cs.length ? Math.min(90, Math.round((h - 50) * 0.25)) : 0;
+  const L = 72, R = 118, T = 18, B = 30 + volH, pw = w - L - R, ph = h - T - B, x1 = L + pw, ax = x1;
+  if (pw < 60 || ph < 60) return;
+  let lo = Infinity, hi = -Infinity;
+  for (const r of cs) { lo = Math.min(lo, r[1]); hi = Math.max(hi, r[2]); }
+  for (const [, p] of fine) { lo = Math.min(lo, p); hi = Math.max(hi, p); }
+  if (S) { lo = Math.min(lo, S); hi = Math.max(hi, S); }
+  const pad = (hi - lo) * 0.14 || hi * 0.0004; lo -= pad; hi += pad;
+  const X = t => L + (t - t0) / 900 * pw, Y = p => T + (hi - p) / (hi - lo) * ph;
+  const close = pastClose(pv);
+  // grid
+  g.font = MONO; g.lineWidth = 1; g.textBaseline = 'middle';
+  const raw = (hi - lo) / 6, mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 5, 10].map(k => k * mag).find(v => v >= raw);
+  g.strokeStyle = GRID; g.fillStyle = MUTED; g.textAlign = 'left';
+  for (let v = Math.ceil(lo / step) * step; v < hi; v += step) {
+    const y = Math.round(Y(v)) + 0.5; if (F.c_grid) { g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke(); }
+    if ((!S || Math.abs(y - Y(S)) > 12) && Math.abs(y - Y(close)) > 12) g.fillText(money(v, step < 1 ? 2 : 0), ax + 10, y);
+  }
+  g.textBaseline = 'top';
+  for (let k = 0; k <= 15; k += 5) {
+    const x = Math.round(X(t0 + k * 60)) + 0.5; g.strokeStyle = k % 15 ? GRID : RULE;
+    if (F.c_grid) { g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); }
+    g.textAlign = k === 0 ? 'left' : k === 15 ? 'right' : 'center'; g.fillText(clock(t0 + k * 60), x, T + ph + 10);
+  }
+  // target
+  if (S && F.c_start) {
+    const yS = Math.round(Y(S)) + 0.5;
+    g.setLineDash([5, 5]); g.strokeStyle = MUTED; g.beginPath(); g.moveTo(L, yS); g.lineTo(L + pw, yS); g.stroke(); g.setLineDash([]);
+    const yc = Y(close), yt = Math.abs(yS - yc) < 14 ? yc + (yS >= yc ? 14 : -14) : yS;
+    g.fillStyle = MUTED; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('target ' + money(S), ax + 10, yt);
+  }
+  // price: 1-minute candles, with the finer path on top when the feed still has it
+  if (F.c_price) {
+    for (const [t, l, hh, o, c] of cs) {
+      const col = c >= o ? UP : DN, xa = X(t) + 1.5, xb = X(t + 60) - 1.5, xm = (xa + xb) / 2, a = fine.length ? 0.35 : 0.9;
+      g.strokeStyle = rgba(col, a); g.lineWidth = 1; g.beginPath(); g.moveTo(Math.round(xm) + 0.5, Y(hh)); g.lineTo(Math.round(xm) + 0.5, Y(l)); g.stroke();
+      g.fillStyle = rgba(col, a); g.fillRect(xa, Math.min(Y(o), Y(c)), Math.max(1, xb - xa), Math.max(1, Math.abs(Y(o) - Y(c))));
+    }
+    if (fine.length) {
+      g.lineJoin = 'round'; g.beginPath(); fine.forEach(([t, p], i) => i ? g.lineTo(X(t), Y(p)) : g.moveTo(X(t), Y(p)));
+      g.strokeStyle = BG; g.lineWidth = 4.5; g.stroke(); g.strokeStyle = PAPER; g.lineWidth = 2; g.stroke();
+    }
+  }
+  // what the market did
+  const res = m && (m.result === 'yes' ? 'Up' : m.result === 'no' ? 'Down' : null);
+  g.save(); g.font = '700 12px ' + C('--sans'); g.textAlign = 'left'; g.textBaseline = 'middle';
+  const banner = !m ? 'No Kalshi market found for this interval' : res ? 'Market went ' + res : 'Settling';
+  const bw = g.measureText(banner).width + 14, bcol = res === 'Up' ? UP : res === 'Down' ? DN : MUTED;
+  g.fillStyle = LABEL_BG; g.fillRect(L + 6, T + ph - 28, bw, 22); g.strokeStyle = bcol; g.strokeRect(L + 6.5, T + ph - 27.5, bw - 1, 21);
+  g.fillStyle = bcol; g.fillText(banner, L + 13, T + ph - 17); g.restore();
+  // your trades and how the market ended for you
+  const fills = d.fills || [];
+  const pricePt = t => {
+    let p = null;
+    if (fine.length) { let best = fine[0]; for (const q of fine) if (Math.abs(q[0] - t) < Math.abs(best[0] - t)) best = q; p = best[1]; }
+    else { const r = cs.find(r => t >= r[0] && t < r[0] + 60) || (t < t0 + 450 ? cs[0] : cs[cs.length - 1]); p = r[3] + (r[4] - r[3]) * Math.min(1, Math.max(0, (t - r[0]) / 60)); }
+    return [X(Math.min(Math.max(t, t0), t0 + 900)), Y(p)];
+  };
+  if (F.c_mine && fills.length) drawMarks(g, tradeMarks(fills), pricePt, t0, L, x1, T, ph);
+  if (fills.length) {
+    const pl = fillsPL(fills, m && m.result), txt = pl == null ? 'You: still settling' : 'You: ' + usd(pl, true) + ' after fees';
+    g.save(); g.font = '700 13px ' + C('--mono'); g.textAlign = 'right'; g.textBaseline = 'middle';
+    const tw = g.measureText(txt).width + 14, pc = pl == null ? MUTED : pl >= 0 ? UP : DN;
+    g.fillStyle = LABEL_BG; g.fillRect(x1 - tw - 2, T + ph - 28, tw, 22);
+    g.strokeStyle = pc; g.strokeRect(x1 - tw - 1.5, T + ph - 27.5, tw - 1, 21);
+    g.fillStyle = pc; g.fillText(txt, x1 - 9, T + ph - 17); g.restore();
+  }
+  // close price tag
+  const ccol = S ? (close >= S ? UP : DN) : PAPER;
+  g.fillStyle = ccol; g.beginPath(); g.roundRect ? g.roundRect(ax + 5, Y(close) - 9, R - 13, 18, 3) : g.rect(ax + 5, Y(close) - 9, R - 13, 18); g.fill();
+  g.fillStyle = BG; g.font = '700 ' + MONO; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(money(close), ax + 10, Y(close) + 0.5);
+  // volume: Coinbase's per minute (one total; buys and sells are not split for past intervals)
+  if (volH) {
+    const top = h - volH + 2, bottom = h - 4, peak = cs.reduce((a, r) => Math.max(a, r[5] || 0), 0) || 1;
+    g.save(); g.font = MONO; g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.strokeStyle = GRID; g.beginPath(); g.moveTo(L, bottom); g.lineTo(x1, bottom); g.stroke();
+    for (const r of cs) { const hh = (bottom - top - 8) * (r[5] || 0) / peak; g.fillStyle = rgba(MUTED, 0.55); g.fillRect(X(r[0]) + 1.5, bottom - hh, Math.max(1, X(r[0] + 60) - X(r[0]) - 3), hh); }
+    g.fillStyle = MUTED; g.fillText('Volume', x1 + 8, (top + bottom) / 2 - 7); g.fillText('per min', x1 + 8, (top + bottom) / 2 + 7);
+    g.restore();
+  }
+}
+// last price of a past interval: the feed's finer path when it reaches the end, else the last 1-minute candle
+function pastClose(pv) {
+  const d = pv && pv.d, cs = (d && d.candles) || [], t0 = VIEW, fine = ((pv && pv.fine) || []).filter(([t]) => t >= t0 && t <= t0 + 900);
+  if (fine.length && t0 + 900 - fine[fine.length - 1][0] < 30) return fine[fine.length - 1][1];
+  return cs.length ? cs[cs.length - 1][4] : fine.length ? fine[fine.length - 1][1] : null;
+}
+function pastStats() {
+  const pv = PIV && PIV.key === COIN + ':' + VIEW ? PIV : null, d = pv && pv.d, m = d && d.market;
+  const cs = (d && d.candles) || [];
+  $('p_target').textContent = m && m.strike ? money(m.strike) : '–';
+  const close = pastClose(pv);
+  $('p_close').textContent = close != null ? money(close) : '–';
+  $('p_move').textContent = close != null && m && m.strike ? (close >= m.strike ? '+' : '−') + '$' + money(Math.abs(close - m.strike)) + ' vs target' : '';
+  const r = m && (m.result === 'yes' ? 'Up' : m.result === 'no' ? 'Down' : null), pr = $('p_result');
+  pr.textContent = !d ? '–' : !m ? 'no market' : r || 'settling'; pr.className = r === 'Up' ? 'up' : r === 'Down' ? 'down' : '';
+  const fills = (d && d.fills) || [], mk = tradeMarks(fills), pl = fills.length ? fillsPL(fills, m && m.result) : null, you = $('p_you');
+  you.textContent = !d ? '–' : d.fills == null ? (KEY && KEY.hasKey ? 'not loaded' : 'add your API key') : !fills.length ? 'no trades' : pl == null ? 'settling' : usd(pl, true);
+  you.className = pl == null ? '' : pl >= 0 ? 'up' : 'down';
+  const nb = mk.filter(k => k.buy).length, ns = mk.length - nb;
+  $('p_youn').textContent = fills.length ? nb + (nb === 1 ? ' buy' : ' buys') + (ns ? ', ' + ns + (ns === 1 ? ' sell' : ' sells') : '') + ', after fees' : '';
+}
+async function loadPast() {
+  clearTimeout(PIVT);
+  if (VIEW == null) return;
+  const coin = COIN, start = VIEW, key = coin + ':' + start;
+  try {
+    const d = await api.interval(coin, start, { fills: true, candles: true });
+    let fine = null;
+    if (start + 900 > Date.now() / 1000 - 3600) { try { const hh = await api.gl('hist', coin); fine = (hh.points || []).filter(([t]) => t >= start && t <= start + 900); } catch (e) { /* candles only */ } }
+    if (key === COIN + ':' + VIEW) PIV = { key, d, fine, err: d.candles == null && !d.market ? d.errs.join('; ') : null };
+  } catch (e) { if (key === COIN + ':' + VIEW) PIV = { key, d: null, err: errText(e) }; }
+  if (key !== COIN + ':' + VIEW) return;
+  pastStats(); update();
+  const m = PIV.d && PIV.d.market, done = m && (m.result === 'yes' || m.result === 'no') && PIV.d.candles && PIV.d.candles.length >= 14;
+  if (!done) PIVT = setTimeout(loadPast, 5000); // still settling or just finished: look again
+}
+function setView(start) {
+  const live = liveStart(), oldest = live - 30 * 86400;
+  if (start != null) { start = Math.floor(start / 900) * 900; if (start >= live) start = null; else start = Math.max(oldest, start); }
+  if (start === VIEW) return;
+  VIEW = start; PIV = null; clearTimeout(PIVT);
+  $('root').classList.toggle('past', VIEW != null);
+  $('pstats').hidden = VIEW == null;
+  $('iv_live').hidden = VIEW == null;
+  $('iv_next').disabled = VIEW == null;
+  $('iv_prev').disabled = VIEW != null && VIEW <= oldest;
+  $('iv_title').textContent = VIEW == null ? 'This interval' : 'Past interval · ' + dayLabel(VIEW) + clock(VIEW) + '–' + clock(VIEW + 900);
+  $('iv_note').textContent = VIEW == null ? '' : 'hotkeys still trade the live market';
+  layerButtons(); pastStats(); update();
+  if (VIEW != null) loadPast();
+}
+$('iv_prev').onclick = () => setView((VIEW == null ? liveStart() : VIEW) - 900);
+$('iv_next').onclick = () => setView(VIEW == null ? null : VIEW + 900);
+$('iv_live').onclick = () => setView(null);
+$('intervalResults').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c && c.dataset.s) setView(Number(c.dataset.s)); });
+// your fills in the live market, for the buy and sell marks (the main process re-reads them at most every 10s)
+async function loadLiveFills() {
+  if (VIEW == null && market && KEY && KEY.hasKey) {
+    const tk = market.ticker, start = Math.round(Date.parse(market.close_time) / 1000) - 900;
+    try { const d = await api.interval(COIN, start, { fills: true }); if (d.market && d.market.ticker === tk && d.fills) LIV = { ticker: tk, fills: d.fills }; } catch (e) { /* keep the last */ }
+  }
+  setTimeout(loadLiveFills, 3000);
+}
+// 'Resting within' range
+function nearButtons() {
+  const box = $('near'); box.textContent = '';
+  for (const v of NEARS) { const b = el('button', v === NEAR ? 'on' : null, '$' + v); b.type = 'button'; b.tabIndex = -1; b.dataset.v = v; b.title = 'Count resting orders within $' + v + ' of the price'; box.append(b); }
+}
+$('near').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  NEAR = Number(b.dataset.v); try { localStorage.setItem('rest_near', String(NEAR)); } catch (x) { /* not remembered */ }
+  nearButtons(); OV = null; renderOV(); update();
+  const want = COIN, n = NEAR;
+  api.gl('ovol', want, { near: n }).then(d => { if (want === COIN && n === NEAR) { OV = { d, at: Date.now() }; renderOV(); } }, () => {});
+});
+nearButtons();
 layerButtons();
 poll();
+loadLiveFills();
 side('chart', v => { CD = v; });
 side('ovol', v => { OV = v; renderOV(); });
 side('volume', v => { HV = v; });
@@ -1076,7 +1322,7 @@ function setCoin(c) {
   if (busy) return log('An order is in flight - switch coin when it finishes', 'muted');
   setArmed(false);
   COIN = c; try { localStorage.setItem('coin', c); } catch (e) { /* not remembered */ }
-  market = null; LQ = null; POS = []; FILLS = []; POS_ERR = null;
+  market = null; LQ = null; POS = []; FILLS = []; POS_ERR = null; LIV = null; if (VIEW != null) setView(null);
   D = null; CD = null; OV = null; HV = null; yr = null; intervalResultsKey = ''; lastOk = 0;
   $('mkt').textContent = 'Loading...'; $('yes').textContent = '-'; $('no').textContent = '-'; $('status').textContent = 'connecting';
   // blank every number from the old coin until the new coin's first reading arrives
@@ -1180,7 +1426,7 @@ function renderHistory() {
       el('td', b.up ? 'up' : 'down', (b.up ? '▲ ' : '▼ ') + side + ' ×' + n(b.inN)), el('td', 'r', cents(b.inAvg)),
       el('td', 'exit', exit.join(', ')), (() => { const td = el('td'); td.append(went); return td; })(),
       el('td', 'r muted', b.fee ? usd(b.fee) : '–'), plCell);
-    tr.title = b.ticker; rows.append(tr);
+    tr.title = b.ticker + ' · click to see it on the chart'; tr.className = 'go'; tr.dataset.coin = b.coin; tr.dataset.start = b.close - 900; rows.append(tr);
   }
 }
 async function loadHist() {
@@ -1200,6 +1446,10 @@ pick('tabs', 'tab', t => { $('root').dataset.tab = t; if (t === 'history') loadH
 pick('hrange', 'r', r => { HR = r; HDATA = null; HERR = null; renderHistory(); loadHist(); });
 pick('hcoin', 'c', c => { HC = c; renderHistory(); });
 setInterval(loadHist, 20000);
+// a row opens that interval on the Trade tab's chart (switching coin if needed, which disarms)
+$('hrows').addEventListener('click', e => { const tr = e.target.closest('tr.go'); if (!tr) return;
+  if (tr.dataset.coin !== COIN) setCoin(tr.dataset.coin);
+  document.querySelector('#tabs [data-tab=trade]').click(); setView(Number(tr.dataset.start)); });
 api.on('account', () => setTimeout(loadHist, 1500));
 addEventListener('resize', () => { if ($('root').dataset.tab === 'history' && HDATA) renderHistory(); });
 

@@ -11,8 +11,8 @@ if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.jo
 // Kalshi 15-minute up-or-down series, one per coin; the page's Bitcoin/Ethereum switch picks which one.
 // Every order call names its coin explicitly, so an order can only go to the coin on screen.
 const COINS = {
-  btc: { series: 'KXBTC15M', gl: 'https://btc.micahtml.com', name: 'Bitcoin' },
-  eth: { series: 'KXETH15M', gl: 'https://eth.micahtml.com', name: 'Ethereum' }
+  btc: { series: 'KXBTC15M', gl: 'https://btc.micahtml.com', name: 'Bitcoin', cb: 'BTC-USD' },
+  eth: { series: 'KXETH15M', gl: 'https://eth.micahtml.com', name: 'Ethereum', cb: 'ETH-USD' }
 };
 const coinOf = c => COINS[c] ? c : 'btc';
 let wsCoin = 'btc'; // the coin the live feed follows (the one on screen)
@@ -25,8 +25,9 @@ const API = '/trade-api/v2';
 const GL_FEEDS = {
   data: '/data',                              // price path, start price, model readings, track record
   chart: '/testing-2/chart',                  // order book over this interval, largest orders
-  ovol: '/order-volume?secs=60&near=50',      // order volume totals
-  volume: '/history?secs=900&volume=only'     // trade volume bars
+  ovol: '/order-volume?secs=60&near=',        // order volume totals; resting counted within $near of the price
+  volume: '/history?secs=900&volume=only',    // trade volume bars
+  hist: '/history?secs=3600'                  // the last hour's price, finer than 1-minute candles, for recent past intervals
 };
 const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
 let cfg = { keyId: '', privateKey: '', env: 'prod' };
@@ -190,7 +191,7 @@ function wsMsg(raw) {
     toPage('quote', { ticker: m.market_ticker, yes_bid: m.yes_bid_dollars, yes_ask: m.yes_ask_dollars, last: m.price_dollars, ts: m.ts_ms || Date.now() });
   } else if (d.type === 'subscribed' && m.channel === 'ticker') tickerSid = m.sid;
   else if (d.type === 'fill' || d.type === 'market_position' || d.type === 'market_positions') {
-    hist.dirty = true; acct.dirty = true; if (d.type === 'fill') acct.fillsDirty = true; toPage('account', d.type); daySoon();
+    hist.dirty = true; ivFillsChanged(); acct.dirty = true; if (d.type === 'fill') acct.fillsDirty = true; toPage('account', d.type); daySoon();
   }
   else if (d.type === 'error') { console.log('[ws] error', JSON.stringify(m)); toPage('feed', { state: wsState, why: m.msg || 'error' }); }
 }
@@ -479,11 +480,66 @@ async function limitCheck() {
   }
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// One 15-minute interval, for the chart (current or past): Kalshi's market for it (ticker, target price, result),
+// your fills in it (buys and sells), and for past ones the price as 1-minute candles from Coinbase (public data;
+// the price feed only keeps the last hour). Finished intervals are kept for the session; the current one's fills
+// are re-read at most every 10s, and straight away after a fill or an order.
+// ---------------------------------------------------------------------------------------------------------------
+const ivMkt = new Map(), ivFills = new Map(), ivCandles = new Map();
+const IV_LIVE_TTL = 10000;
+function ivFillsChanged() { for (const [k, v] of ivFills) if (!v.final) ivFills.delete(k); }
+async function ivMarket(coin, start) {
+  const key = coin + ':' + start, c = ivMkt.get(key), end = start + 900;
+  if (c && (c.final || Date.now() - c.at < 60000)) return c.m;
+  const d = await patientGet('/markets?series_ticker=' + COINS[coin].series + '&min_close_ts=' + (end - 60) + '&max_close_ts=' + (end + 60) + '&limit=5', false);
+  const x = (d.markets || []).find(m => Math.abs(Date.parse(m.close_time) / 1000 - end) < 2);
+  const m = x ? { ticker: x.ticker, result: x.result || '', status: x.status, strike: Number(x.floor_strike) || null } : null;
+  ivMkt.set(key, { m, at: Date.now(), final: !!(m && (m.result === 'yes' || m.result === 'no')) });
+  return m;
+}
+async function ivMyFills(ticker, final) {
+  const c = ivFills.get(ticker);
+  if (c && (c.final || Date.now() - c.at < IV_LIVE_TTL)) return c.fills;
+  const d = await patientGet('/portfolio/fills?ticker=' + ticker + '&limit=1000', true);
+  const fills = (d.fills || []).map(normFill).filter(f => f.side && f.n > 0 && Number.isFinite(f.yes)).sort((a, b) => a.t - b.t);
+  ivFills.set(ticker, { fills, at: Date.now(), final });
+  return fills;
+}
+async function ivCandlesFor(coin, start) {
+  const key = coin + ':' + start, c = ivCandles.get(key);
+  if (c && (c.final || Date.now() - c.at < 20000)) return c.rows;
+  const iso = t => new Date(t * 1000).toISOString();
+  const res = await fetch('https://api.exchange.coinbase.com/products/' + COINS[coin].cb + '/candles?granularity=60&start=' + iso(start) + '&end=' + iso(start + 840),
+    { headers: { 'User-Agent': 'kalshi-btc-hotkeys' }, signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error('Coinbase ' + res.status);
+  // [time, low, high, open, close, volume], newest first
+  const rows = (await res.json()).filter(r => Array.isArray(r) && r[0] >= start && r[0] < start + 900).sort((a, b) => a[0] - b[0]);
+  ivCandles.set(key, { rows, at: Date.now(), final: start + 900 < Date.now() / 1000 - 120 && rows.length >= 14 });
+  return rows;
+}
+ipcMain.handle('interval', async (e, coin, start, want) => {
+  coin = coinOf(coin); start = Math.floor(Number(start) / 900) * 900;
+  const now = Date.now() / 1000;
+  if (!(start > now - 40 * 86400 && start < now)) throw new Error('No such interval');
+  want = want || {};
+  const out = { coin, start, market: null, fills: null, candles: null, errs: [] };
+  try { out.market = await ivMarket(coin, start); } catch (x) { out.errs.push('Kalshi market: ' + x.message); }
+  if (want.fills && out.market && cfg.keyId && cfg.privateKey) {
+    const final = out.market.result === 'yes' || out.market.result === 'no';
+    try { out.fills = await ivMyFills(out.market.ticker, final); } catch (x) { out.errs.push('Your fills: ' + x.message); }
+  }
+  if (want.candles) { try { out.candles = await ivCandlesFor(coin, start); } catch (x) { out.errs.push('Price: ' + x.message); } }
+  return out;
+});
+
 // Chart and model feeds, fetched here so the page's content security policy can stay 'self' only.
-ipcMain.handle('gl', async (e, what, coin) => {
+const NEARS = [10, 25, 50, 100, 250, 500];
+ipcMain.handle('gl', async (e, what, coin, opt) => {
   const host = COINS[coinOf(coin)].gl;
-  const p = GL_FEEDS[what];
+  let p = GL_FEEDS[what];
   if (!p) throw new Error('Unknown feed');
+  if (what === 'ovol') p += NEARS.includes(Number(opt && opt.near)) ? Number(opt.near) : 50;
   const res = await fetch(host + p, { headers: { 'User-Agent': 'kalshi-btc-hotkeys' }, signal: AbortSignal.timeout(6000) });
   if (!res.ok) throw new Error(host.replace('https://', '') + ' ' + res.status);
   return res.json();
@@ -515,7 +571,7 @@ ipcMain.handle('bet', async (e, { dir, count, coin }) => {
   let r;
   try { r = await kalshi('POST', '/portfolio/events/orders', body); }
   catch (e) { throw new Error(e.message + '  [order was ' + (dir === 'up' ? 'Up' : 'Down') + ' x' + n + ' at ' + Math.round((dir === 'up' ? price : 1 - price) * 100) + 'c on ' + m.ticker + ']'); }
-  hist.dirty = true; acct.dirty = acct.fillsDirty = true; daySoon(1500);
+  hist.dirty = true; ivFillsChanged(); acct.dirty = acct.fillsDirty = true; daySoon(1500);
   return { ticker: m.ticker, dir, count: n, price: dir === 'up' ? price : 1 - price, res: r };
 });
 
@@ -550,7 +606,7 @@ ipcMain.handle('closeAll', async (e, coin, opts) => {
     try { const r = await kalshi('POST', '/portfolio/events/orders', body); results.push({ ticker, up, count: sell, held: qty, price: up ? price : 1 - price, res: r }); }
     catch (e) { results.push({ ticker, up, error: e.message }); }
   }
-  hist.dirty = true; acct.dirty = acct.fillsDirty = true; daySoon(1500);
+  hist.dirty = true; ivFillsChanged(); acct.dirty = acct.fillsDirty = true; daySoon(1500);
   return { results };
 });
 

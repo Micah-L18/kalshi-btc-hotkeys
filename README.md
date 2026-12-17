@@ -81,6 +81,20 @@ trading fees. Pick Today, 7 days or 30 days and one or both coins; the summary s
 average per bet and fees, with a running total chart. It is built from your Kalshi fills (read only) and refreshes
 every 20 seconds while the tab is open, and soon after each fill.
 
+## Past intervals on the chart
+
+Step back with **◀ Earlier** / **Later ▶** above the chart (up to 30 days), click one of the "Last 5 intervals" chips,
+or click any row on the History tab. The chart then shows that interval: the price as 1-minute candles (from
+Coinbase's public data, with the finer path on top for the last hour), Kalshi's target price, which way the market
+went, and every buy and sell you made, marked where it happened with price, contracts and time. The row above the
+chart shows your result on that market after fees. **Back to live** returns. The hotkeys always trade the live
+market, whatever the chart shows.
+
+On the live chart, "My trades" now marks your sells as well as your buys.
+
+**Resting within:** pick $10, $25, $50, $100 or $250 in the Order volume panel. The total counts resting orders within
+that distance of the price, and the range is drawn on the live chart (with the "Book now" layer on).
+
 ## Today and the daily limit
 
 The **Today** box in the header shows your profit or loss on the 15-minute markets since midnight (this computer's
