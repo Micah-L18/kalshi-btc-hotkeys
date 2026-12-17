@@ -132,7 +132,30 @@ input { width: 100%; }
 
 /* ---- live-trading layout: hero row on top, chart + side panels in the middle, hotkey bar along the bottom ---- */
 .page { grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px 12px; padding: 0 12px; }
-.main, .side { grid-row: 3; }
+.main, .side, .hist { grid-row: 3; }
+.hist { grid-column: 1; display: none; flex-direction: column; min-height: 0; overflow: hidden; }
+.page[data-tab="history"] .main { display: none; }
+.page[data-tab="history"] .hist { display: flex; }
+.htools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+.htools .tabs button { padding: 3px 10px; font-size: 12px; }
+.htools .muted { font-size: 12px; margin-left: auto; }
+.hsum { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.hsum > div { padding: 8px 14px; border-right: 1px solid var(--line); }
+.hsum > div:last-child { border-right: 0; }
+.hsum span { display: block; font-size: 12px; color: var(--muted); }
+.hsum b { font: 700 20px var(--mono); }
+.hsum small { font: 12px var(--mono); color: var(--faint); margin-left: 6px; }
+#hchart { display: block; width: 100%; height: 120px; border-bottom: 1px solid var(--line); }
+.hwrap { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; min-height: 0; scrollbar-width: thin; }
+table.htab { width: 100%; border-collapse: collapse; font-size: 13px; }
+.htab th { position: sticky; top: 0; background: var(--card); text-align: left; font: 600 10.5px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.htab td { padding: 6px 10px; border-bottom: 1px solid var(--grid); font-family: var(--mono); white-space: nowrap; }
+.htab td.exit { white-space: normal; color: var(--muted); font-size: 12px; }
+.htab th:first-child, .htab td:first-child { padding-left: 14px; } .htab th:last-child, .htab td:last-child { padding-right: 14px; }
+.htab td.r, .htab th.r { text-align: right; }
+.htab td.when { font-family: var(--sans); color: var(--muted); }
+.htab tr.live td { background: rgba(232,184,74,.05); }
+.hempty { padding: 28px 14px; color: var(--muted); }
 header { padding: 8px 0; }
 header .clock { margin-left: auto; }
 .pf { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; padding-left: 16px; border-left: 1px solid var(--line); white-space: nowrap; }
@@ -182,10 +205,11 @@ header .clock { margin-left: auto; }
 .hbmeta b { color: var(--text); font-family: var(--mono); }
 .hbmeta .row { display: inline; margin: 0; }
 </style></head><body>
-<div class="page" id="root">
+<div class="page" id="root" data-tab="trade">
 <header>
   <div class="brand"><span class="dot"></span><span class="cs-sym">BTC</span> 15m <span class="src" id="status">connecting</span></div>
   <div class="tabs coinsw" id="coinsw" title="Switching coin always disarms"><button type="button" data-coin="btc" class="on" tabindex="-1">Bitcoin</button><button type="button" data-coin="eth" tabindex="-1">Ethereum</button></div>
+  <div class="tabs" id="tabs"><button type="button" data-tab="trade" class="on" tabindex="-1">Trade</button><button type="button" data-tab="history" tabindex="-1">History</button></div>
   <button type="button" id="setbtn" class="setbtn" tabindex="-1" title="Hotkeys, contracts, custom actions and auto cash-out (opening it disarms)">Settings</button>
   <div class="clock"><span class="win" id="win"></span><span class="left"><span id="gcount">--:--</span><small>left</small></span></div>
   <div class="pf" title="Cash plus open positions valued at the best bid right now"><span class="pfk">Portfolio value</span><b id="pf_total">&ndash;</b><small id="pf_detail">paste API key</small></div>
@@ -234,6 +258,27 @@ header .clock { margin-left: auto; }
     </div>
   </section>
 </main>
+
+<section class="card hist" id="hist">
+  <h2>Betting history <span class="muted" id="hstat" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
+  <div class="htools">
+    <div class="tabs" id="hrange"><button type="button" data-r="today" class="on" tabindex="-1">Today</button><button type="button" data-r="7" tabindex="-1">7 days</button><button type="button" data-r="30" tabindex="-1">30 days</button></div>
+    <div class="tabs" id="hcoin"><button type="button" data-c="all" class="on" tabindex="-1">Both coins</button><button type="button" data-c="btc" tabindex="-1">Bitcoin</button><button type="button" data-c="eth" tabindex="-1">Ethereum</button></div>
+    <span class="muted">One row per 15-minute market. Profit and loss after trading fees.</span>
+  </div>
+  <div class="hsum">
+    <div><span>Net profit / loss</span><b id="hs_pl">&ndash;</b></div>
+    <div><span>Bets finished</span><b id="hs_n">&ndash;</b><small id="hs_open"></small></div>
+    <div><span>Win rate</span><b id="hs_win">&ndash;</b><small id="hs_wl"></small></div>
+    <div><span>Average per bet</span><b id="hs_avg">&ndash;</b></div>
+    <div><span>Fees paid</span><b id="hs_fee">&ndash;</b></div>
+  </div>
+  <canvas id="hchart"></canvas>
+  <div class="hwrap">
+    <table class="htab"><thead><tr><th>Interval</th><th>Coin</th><th>Bet</th><th class="r">Entry</th><th>Exit</th><th>Result</th><th class="r">Fees</th><th class="r">Profit / loss</th></tr></thead>
+    <tbody id="hrows"><tr><td colspan="8" class="hempty">Loading&hellip;</td></tr></tbody></table>
+  </div>
+</section>
 
 <aside class="side">
   <details class="card" id="setup"><summary><span><b>API key setup</b> <span id="keystate" class="muted"></span></span></summary>
@@ -1016,6 +1061,120 @@ function setCoin(c) {
   log('Switched to ' + CN().name + ' (' + CN().sym + ' 15m) - disarmed', 'muted');
   refresh();
 }
+// ---- History tab: your bets on the 15-minute markets, one row per market, from your Kalshi fills.
+// P/L is worked out from the money in and out: buying YES costs the YES price, selling YES (or buying NO) brings in
+// the YES price, and whatever is still held at the end pays $1 per YES contract if the market resolved yes.
+let HR = 'today', HC = 'all', HDATA = null, HERR = null, HBUSY = false;
+const hSince = () => { const d = new Date(); if (HR === 'today') { d.setHours(0, 0, 0, 0); return Math.floor(d / 1000); }
+  return Math.floor((Date.now() / 1000 - Number(HR) * 86400) / 3600) * 3600; };
+const coinOfTicker = t => Object.keys(COINS).find(k => t.startsWith(({ btc: 'KXBTC15M', eth: 'KXETH15M' })[k] + '-'));
+function histBets(H) {
+  const by = new Map();
+  for (const f of H.fills) { if (!by.has(f.ticker)) by.set(f.ticker, []); by.get(f.ticker).push(f); }
+  const out = [];
+  for (const [ticker, fs] of by) {
+    fs.sort((a, b) => a.t - b.t);
+    const up = fs[0].side === 'yes', m = H.markets[ticker] || {};
+    let q = 0, cash = 0, fee = 0, inN = 0, inV = 0, outN = 0, outV = 0;
+    for (const f of fs) {
+      const yes = f.side === 'yes', px = up ? f.yes : f.no;
+      q += yes ? f.n : -f.n; cash += (yes ? -1 : 1) * f.n * f.yes; fee += f.fee;
+      if (yes === up) { inN += f.n; inV += f.n * px; } else { outN += f.n; outV += f.n * px; }
+    }
+    q = Math.round(q * 100) / 100;
+    const res = m.result === 'yes' || m.result === 'no' ? m.result : null;
+    let state = null, pl = null;
+    if (Math.abs(q) < 0.005) { state = 'sold'; pl = cash - fee; }
+    else if (res) { state = (q > 0) === (res === 'yes') ? 'won' : 'lost'; pl = cash + (res === 'yes' ? q : 0) - fee; }
+    const live = ['open', 'active', 'initialized'].includes(m.status);
+    if (state == null && pl == null) state = live ? 'open' : 'settling';
+    const close = m.close ? Date.parse(m.close) / 1000 : fs[fs.length - 1].t;
+    out.push({ ticker, coin: coinOfTicker(ticker), up, close, inN, inAvg: inN ? inV / inN : 0, outN, outAvg: outN ? outV / outN : 0,
+               held: Math.abs(q), res, state, fee, pl, live });
+  }
+  return out.sort((a, b) => b.close - a.close);
+}
+function histChart(done) {
+  const cv = $('hchart'), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  g.font = MONO; g.textBaseline = 'middle';
+  const pts = []; let run = 0;
+  for (const b of done.slice().sort((a, b) => a.close - b.close)) { run += b.pl; pts.push([b.close, run]); }
+  if (pts.length < 2) { g.fillStyle = MUTED; g.fillText(pts.length ? 'The running total shows here after two finished bets.' : 'No finished bets in this period.', 14, h / 2); return; }
+  const L = 14, R = 84, T = 12, B = 12, t0 = pts[0][0], t1 = pts[pts.length - 1][0] || t0 + 1;
+  const lo = Math.min(0, ...pts.map(p => p[1])), hi = Math.max(0, ...pts.map(p => p[1])), span = hi - lo || 1;
+  const X = t => L + (t - t0) / (t1 - t0 || 1) * (w - L - R), Y = v => T + (hi - v) / span * (h - T - B);
+  g.strokeStyle = RULE; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(L, Y(0)); g.lineTo(w - R, Y(0)); g.stroke(); g.setLineDash([]);
+  g.fillStyle = MUTED; g.textAlign = 'left'; g.fillText('$0', w - R + 8, Y(0));
+  const last = pts[pts.length - 1][1], col = last >= 0 ? UP : DN;
+  g.beginPath(); g.moveTo(X(t0), Y(0)); pts.forEach(([t, v]) => g.lineTo(X(t), Y(v))); g.lineTo(X(t1), Y(0)); g.closePath();
+  g.fillStyle = rgba(col, 0.12); g.fill();
+  g.beginPath(); pts.forEach(([t, v], i) => i ? g.lineTo(X(t), Y(v)) : g.moveTo(X(t), Y(v)));
+  g.strokeStyle = col; g.lineWidth = 2; g.stroke();
+  g.fillStyle = col; g.font = '700 ' + MONO; g.fillText(usd(last, true), w - R + 8, Math.abs(Y(last) - Y(0)) < 14 ? Y(last) + (last >= 0 ? -14 : 14) : Y(last));
+}
+function renderHistory() {
+  const rows = $('hrows'), msg = t => { rows.innerHTML = ''; const tr = el('tr'), td = el('td', 'hempty', t); td.colSpan = 8; tr.append(td); rows.append(tr); };
+  const set = (id, v, cls) => { $(id).textContent = v; $(id).className = cls || ''; };
+  if (!HDATA) { ['hs_pl', 'hs_n', 'hs_win', 'hs_avg', 'hs_fee'].forEach(id => set(id, '–')); ['hs_open', 'hs_wl'].forEach(id => set(id, ''));
+    msg(HERR ? (/API key/.test(HERR) ? 'Paste your Kalshi API key in API key setup (right) to see your betting history.' : 'History not loading right now: ' + HERR) : 'Loading…'); histChart([]); return; }
+  const all = histBets(HDATA).filter(b => HC === 'all' || b.coin === HC), done = all.filter(b => b.pl != null);
+  const net = done.reduce((s, b) => s + b.pl, 0), wins = done.filter(b => b.pl > 0).length, losses = done.filter(b => b.pl < 0).length;
+  set('hs_pl', done.length ? usd(net, true) : '–', done.length ? (net >= 0 ? 'up' : 'down') : '');
+  set('hs_n', String(done.length)); set('hs_open', all.length > done.length ? '+' + (all.length - done.length) + ' open' : '');
+  set('hs_win', done.length ? Math.round(100 * wins / done.length) + '%' : '–'); set('hs_wl', done.length ? wins + ' won · ' + losses + ' lost' : '');
+  set('hs_avg', done.length ? usd(net / done.length, true) : '–', done.length ? (net >= 0 ? 'up' : 'down') : '');
+  set('hs_fee', usd(all.reduce((s, b) => s + b.fee, 0)));
+  histChart(done);
+  if (!all.length) return msg('No bets on the 15-minute ' + (HC === 'all' ? 'Bitcoin or Ethereum' : COINS[HC].name) + ' markets in this period.');
+  const day = t => new Date(t * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  rows.innerHTML = '';
+  for (const b of all) {
+    const tr = el('tr', b.state === 'open' || b.state === 'settling' ? 'live' : null);
+    const side = b.up ? 'Up' : 'Down', other = b.up ? 'Down' : 'Up', n = v => String(Math.round(v * 100) / 100);
+    // flipped: sold more than was bought, so the position ended on the other side
+    const flipped = b.held > 0.005 && b.outN > b.inN + 0.005, endSide = flipped ? other : side;
+    let exit = [];
+    if (flipped) exit.push('sold all ' + n(b.inN) + ', then held ' + n(b.held) + ' ' + other);
+    else if (b.outN) exit.push('sold ' + n(b.outN) + ' @ ' + cents(b.outAvg));
+    const rest = flipped ? '' : b.outN ? n(b.held) + ' ' : '';
+    if (b.state === 'won') exit.push(rest + 'won ($1 each)');
+    else if (b.state === 'lost') exit.push(rest + 'lost ($0)');
+    else if (b.state === 'open') exit.push(n(b.held) + ' ' + endSide + ' still held');
+    else if (b.state === 'settling') exit.push(n(b.held) + ' ' + endSide + ' held, settling');
+    const went = b.res === 'yes' ? el('span', 'up', '▲ Up') : b.res === 'no' ? el('span', 'down', '▼ Down') : el('span', 'muted', b.live ? 'not yet' : '–');
+    const plCell = el('td', 'r ' + (b.pl == null ? 'muted' : b.pl >= 0 ? 'up' : 'down'), b.pl == null ? 'open' : usd(b.pl, true));
+    const hm = t => new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const sameDay = new Date(b.close * 1000).toDateString() === new Date().toDateString();
+    tr.append(el('td', 'when', (sameDay ? '' : day(b.close) + ' ') + hm(b.close - 900).replace(/\s?[AP]M$/i, '') + '–' + hm(b.close)), el('td', null, COINS[b.coin].sym),
+      el('td', b.up ? 'up' : 'down', (b.up ? '▲ ' : '▼ ') + side + ' ×' + n(b.inN)), el('td', 'r', cents(b.inAvg)),
+      el('td', 'exit', exit.join(', ')), (() => { const td = el('td'); td.append(went); return td; })(),
+      el('td', 'r muted', b.fee ? usd(b.fee) : '–'), plCell);
+    tr.title = b.ticker; rows.append(tr);
+  }
+}
+async function loadHist() {
+  if ($('root').dataset.tab !== 'history' || HBUSY) return;
+  HBUSY = true; const want = HR;
+  $('hstat').textContent = HDATA ? '· updating…' : '';
+  try { const d = await api.history(hSince()); if (want === HR) { HDATA = d; HERR = null; } }
+  catch (e) { if (want === HR) HERR = errText(e); }
+  HBUSY = false;
+  if (want !== HR) return loadHist(); // the range changed while this was loading: load the new one now
+  $('hstat').textContent = HDATA ? '· updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) + (HDATA.truncated ? ' · only the latest 10,000 fills' : '') : '';
+  renderHistory();
+}
+const pick = (box, attr, set) => $(box).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  $(box).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); set(b.dataset[attr]); });
+pick('tabs', 'tab', t => { $('root').dataset.tab = t; if (t === 'history') loadHist(); else update(); });
+pick('hrange', 'r', r => { HR = r; HDATA = null; HERR = null; renderHistory(); loadHist(); });
+pick('hcoin', 'c', c => { HC = c; renderHistory(); });
+setInterval(loadHist, 20000);
+api.on('account', () => setTimeout(loadHist, 1500));
+addEventListener('resize', () => { if ($('root').dataset.tab === 'history' && HDATA) renderHistory(); });
+
 $('coinsw').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setCoin(b.dataset.coin); });
 coinLabels();
 </script>

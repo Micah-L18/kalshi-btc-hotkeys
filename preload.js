@@ -7,5 +7,6 @@ contextBridge.exposeInMainWorld('api', {
   gl: (what, coin) => ipcRenderer.invoke('gl', what, coin),
   closeAll: (coin, opts) => ipcRenderer.invoke('closeAll', coin, opts),
   feedState: () => ipcRenderer.invoke('feedState'),
+  history: (since) => ipcRenderer.invoke('history', since),
   on: (ch, fn) => { if (['quote', 'feed', 'account'].includes(ch)) ipcRenderer.on(ch, (e, v) => fn(v)); }
 });
