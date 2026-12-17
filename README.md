@@ -73,6 +73,14 @@ Hotkeys are ignored while typing in a text field. Click the page background firs
 
 Real money in Production mode. Use Demo (demo.kalshi.co keys) to try it first.
 
+## History tab
+
+Your bets on the 15-minute Bitcoin and Ethereum markets, one row per market: which side, how many contracts, average
+entry, how it ended (sold, won or lost at settlement, or still open), the market's result, fees and profit or loss after
+trading fees. Pick Today, 7 days or 30 days and one or both coins; the summary shows net profit or loss, win rate,
+average per bet and fees, with a running total chart. It is built from your Kalshi fills (read only) and refreshes
+every 20 seconds while the tab is open, and soon after each fill.
+
 ## Settings (button in the header)
 - Remap every hotkey (Buy Up, Buy Down, Close, Arm/disarm, Disarm, the nine contract presets, custom actions) to any key. A key can only do one thing; the panel refuses duplicates.
 - Contracts: what each preset key sets (1 to 500 per order) and the contracts at start (default 1).

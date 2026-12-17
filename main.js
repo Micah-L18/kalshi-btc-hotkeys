@@ -190,7 +190,7 @@ function wsMsg(raw) {
     toPage('quote', { ticker: m.market_ticker, yes_bid: m.yes_bid_dollars, yes_ask: m.yes_ask_dollars, last: m.price_dollars, ts: m.ts_ms || Date.now() });
   } else if (d.type === 'subscribed' && m.channel === 'ticker') tickerSid = m.sid;
   else if (d.type === 'fill' || d.type === 'market_position' || d.type === 'market_positions') {
-    acct.dirty = true; if (d.type === 'fill') acct.fillsDirty = true; toPage('account', d.type);
+    hist.dirty = true; acct.dirty = true; if (d.type === 'fill') acct.fillsDirty = true; toPage('account', d.type);
   }
   else if (d.type === 'error') { console.log('[ws] error', JSON.stringify(m)); toPage('feed', { state: wsState, why: m.msg || 'error' }); }
 }
@@ -295,6 +295,67 @@ ipcMain.handle('refresh', async (e, coin) => {
   return out;
 });
 
+// ---- betting history: your fills on the 15-minute markets since a given time, plus each market's result.
+// Kalshi can't filter fills by series, so this reads all fills since then (up to 10 pages of 1000) and keeps the
+// 15-minute ones; results come from the public market list, 100 tickers per request. Cached 15s per start time.
+const HIST_TTL = 15000, HIST_PAGES = 10;
+const hist = { key: null, at: 0, data: null, job: null };
+const histMarkets = {}; // ticker -> result, kept for the session
+const flip = s => s === 'yes' ? 'no' : s === 'no' ? 'yes' : s;
+function normFill(x) {
+  // outcome_side: the outcome this fill leaves you positioned for (buy YES / sell NO = yes; buy NO / sell YES = no)
+  let side = x.outcome_side || (x.book_side === 'bid' ? 'yes' : x.book_side === 'ask' ? 'no' : null);
+  if (!side && (x.side === 'yes' || x.side === 'no')) side = x.action === 'sell' ? flip(x.side) : x.side;
+  const num = (d, c) => d != null ? Number(d) : c != null ? Number(c) / 100 : NaN;
+  return {
+    ticker: x.ticker || x.market_ticker, side,
+    n: Number(x.count_fp != null ? x.count_fp : x.count),
+    yes: num(x.yes_price_dollars, x.yes_price), no: num(x.no_price_dollars, x.no_price),
+    fee: Number(x.fee_cost) || 0,
+    t: x.created_time ? Date.parse(x.created_time) / 1000 : Number(x.ts)
+  };
+}
+// History is not urgent: when Kalshi says slow down (429), wait out the pause and try again, up to 6 times.
+async function patientGet(p, auth) {
+  for (let i = 0; ; i++) {
+    const wait = RL.read.until - Date.now();
+    if (wait > 0) await new Promise(r => setTimeout(r, wait + 50));
+    try { return await kalshi('GET', p, null, auth); }
+    catch (e) { if (!/^429/.test(e.message) || i >= 5) throw e; }
+  }
+}
+async function loadHistory(since) {
+  const ours = t => t && Object.values(COINS).some(c => t.startsWith(c.series + '-'));
+  const fills = []; let cursor = '', more = false;
+  for (let page = 0; page < HIST_PAGES; page++) {
+    const d = await patientGet('/portfolio/fills?limit=1000&min_ts=' + since + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), true);
+    const got = d.fills || [];
+    for (const x of got) if (ours(x.ticker || x.market_ticker)) fills.push(normFill(x));
+    cursor = d.cursor || '';
+    more = !!cursor && got.length >= 1000;
+    if (!more) break;
+  }
+  const markets = {}, tickers = [];
+  for (const t of new Set(fills.map(f => f.ticker))) { const k = histMarkets[t]; if (k && (k.result === 'yes' || k.result === 'no')) markets[t] = k; else tickers.push(t); }
+  for (let i = 0; i < tickers.length; i += 100) {
+    // finished markets never change, so only ask about ones not already known
+    const d = await patientGet('/markets?limit=100&tickers=' + tickers.slice(i, i + 100).join(','), false);
+    for (const m of d.markets || []) markets[m.ticker] = histMarkets[m.ticker] = { result: m.result || '', status: m.status, close: m.close_time };
+  }
+  return { since, fills: fills.filter(f => f.side && f.n > 0 && Number.isFinite(f.yes)), markets, truncated: more };
+}
+ipcMain.handle('history', async (e, since) => {
+  const now = Math.floor(Date.now() / 1000);
+  since = Math.max(now - 40 * 86400, Math.min(now, Math.floor(Number(since)) || now - 86400));
+  if (!cfg.keyId || !cfg.privateKey) throw new Error('Enter your API key ID and private key first');
+  if (hist.key === since && hist.data && Date.now() - hist.at < HIST_TTL && !hist.dirty) return hist.data;
+  if (hist.job && hist.jobKey === since) return hist.job;
+  const job = loadHistory(since).then(d => { hist.key = since; hist.data = d; hist.at = Date.now(); hist.dirty = false; return d; })
+    .finally(() => { if (hist.job === job) hist.job = null; });
+  hist.job = job; hist.jobKey = since;
+  return job;
+});
+
 // Chart and model feeds, fetched here so the page's content security policy can stay 'self' only.
 ipcMain.handle('gl', async (e, what, coin) => {
   const host = COINS[coinOf(coin)].gl;
@@ -330,7 +391,7 @@ ipcMain.handle('bet', async (e, { dir, count, coin }) => {
   let r;
   try { r = await kalshi('POST', '/portfolio/events/orders', body); }
   catch (e) { throw new Error(e.message + '  [order was ' + (dir === 'up' ? 'Up' : 'Down') + ' x' + n + ' at ' + Math.round((dir === 'up' ? price : 1 - price) * 100) + 'c on ' + m.ticker + ']'); }
-  acct.dirty = acct.fillsDirty = true;
+  hist.dirty = true; acct.dirty = acct.fillsDirty = true;
   return { ticker: m.ticker, dir, count: n, price: dir === 'up' ? price : 1 - price, res: r };
 });
 
@@ -365,7 +426,7 @@ ipcMain.handle('closeAll', async (e, coin, opts) => {
     try { const r = await kalshi('POST', '/portfolio/events/orders', body); results.push({ ticker, up, count: sell, held: qty, price: up ? price : 1 - price, res: r }); }
     catch (e) { results.push({ ticker, up, error: e.message }); }
   }
-  acct.dirty = acct.fillsDirty = true;
+  hist.dirty = true; acct.dirty = acct.fillsDirty = true;
   return { results };
 });
 
