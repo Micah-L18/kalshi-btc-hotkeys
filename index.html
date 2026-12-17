@@ -162,6 +162,8 @@ header .clock { margin-left: auto; }
 .pf .pfk { font: 600 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .pf b { font: 700 22px var(--mono); color: var(--warn); }
 .pf small { font: 11px var(--mono); color: var(--faint); }
+.pday b.up { color: var(--up); } .pday b.down { color: var(--down); } .pday b.flat { color: var(--text); }
+.pday.blocked small { color: var(--down); font-weight: 700; }
 
 .hero { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.3fr); gap: 12px; }
 .hproj .projrow { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 2px; }
@@ -212,6 +214,7 @@ header .clock { margin-left: auto; }
   <div class="tabs" id="tabs"><button type="button" data-tab="trade" class="on" tabindex="-1">Trade</button><button type="button" data-tab="history" tabindex="-1">History</button></div>
   <button type="button" id="setbtn" class="setbtn" tabindex="-1" title="Hotkeys, contracts, custom actions and auto cash-out (opening it disarms)">Settings</button>
   <div class="clock"><span class="win" id="win"></span><span class="left"><span id="gcount">--:--</span><small>left</small></span></div>
+  <div class="pf pday" id="pday" title="Profit or loss on the 15-minute markets since midnight, after fees. What you still hold counts at what you could sell it for now."><span class="pfk">Today</span><b id="day_pl" class="flat">&ndash;</b><small id="day_detail">paste API key</small></div>
   <div class="pf" title="Cash plus open positions valued at the best bid right now"><span class="pfk">Portfolio value</span><b id="pf_total">&ndash;</b><small id="pf_detail">paste API key</small></div>
 </header>
 <div class="alert" id="alert">No fresh data from <span class="cs-site">BTC.MicahTML.com</span>. The hotkeys still work; the charts are paused.</div>
@@ -392,9 +395,10 @@ async function refresh() {
 setInterval(() => { if (!market) return $('cd').textContent = '-';
   const s = Math.max(0, Math.floor((new Date(market.close_time) - Date.now()) / 1000));
   $('cd').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }, 250);
-let lastBusyLog = 0;
+let lastBusyLog = 0, DAY = null;
 async function bet(dir, n) {
   const what = dir === 'up' ? 'UP/YES' : 'DOWN/NO';
+  if (DAY && DAY.blocked) return log('REFUSED by app: ' + what + ' - daily limit reached (' + DAY.why + '). New bets are blocked until midnight; selling and closing still work', 'warn rej');
   if (!armed) return log('REFUSED by app: ' + what + ' - disarmed, nothing sent. ' + (window.armHint ? armHint() : 'press A') + ' to arm before trading', 'muted rejapp');
   if (busy) {
     // one order at a time: a press while the last one is still waiting for Kalshi is dropped (never queued), and now says so
@@ -1025,6 +1029,30 @@ function heroPortfolio(info) {
   pf.textContent = usd(cash + posv);
   pd.textContent = 'cash ' + usd(cash) + ' + positions ' + usd(posv);
 }
+// Today box in the header: result since midnight, percent of what the account was worth at midnight, and the limit.
+function showDay(d) {
+  const prev = DAY; DAY = d || null;
+  const b = $('day_pl'), sm = $('day_detail'), box = $('pday');
+  box.classList.toggle('blocked', !!(DAY && DAY.blocked));
+  if (DAY && DAY.blocked && !(prev && prev.blocked)) log('DAILY LIMIT REACHED: ' + DAY.why + '. New bets are blocked until midnight; selling and closing still work', 'warn');
+  if (DAY && !DAY.blocked && prev && prev.blocked) log('Daily limit cleared - new bets allowed again', 'muted');
+  const L = DAY && DAY.limit, lim = L && L.on ? 'limit ' + [L.down != null ? '−' + L.down + '%' : '', L.up != null ? '+' + L.up + '%' : ''].filter(Boolean).join(' / ') : '';
+  if (!DAY || DAY.pl == null) {
+    b.textContent = DASH; b.className = 'flat';
+    sm.textContent = DAY && DAY.blocked ? 'bets blocked' : DAY && DAY.err ? 'not loading' : KEY && !(KEY.keyId && KEY.hasKey) ? 'paste API key' : 'loading';
+    if (DAY && DAY.err) box.title = 'Could not load today’s result: ' + DAY.err;
+    return;
+  }
+  const pl = Math.abs(DAY.pl) < 0.005 ? 0 : DAY.pl;
+  b.textContent = usd(pl, true); b.className = pl > 0 ? 'up' : pl < 0 ? 'down' : 'flat';
+  const pc = DAY.pct != null ? (pl >= 0 ? '+' : '−') + Math.abs(DAY.pct * 100).toFixed(1) + '%' : '';
+  sm.textContent = DAY.blocked ? 'limit hit · bets blocked' : [pc, lim || (DAY.bets + (DAY.bets === 1 ? ' bet' : ' bets'))].filter(Boolean).join(' · ');
+  box.title = 'Today on the 15-minute markets, since midnight: ' + usd(pl, true) + (pc ? ' (' + pc + ' of ' + usd(DAY.start) + ' at midnight)' : '') +
+    ', ' + DAY.bets + (DAY.bets === 1 ? ' market' : ' markets') + ', fees ' + usd(DAY.fees) + (DAY.open ? ', ' + DAY.open + ' still open (counted at the best bid now)' : '') + '.' +
+    (DAY.blocked ? '\nDaily limit reached: ' + DAY.why + '. New bets are blocked until midnight; selling and closing still work.' : L && L.on ? '\nDaily limit on: new bets stop at ' + lim.replace('limit ', '') + '.' : '\nDaily limit off (Settings).');
+}
+api.on('day', showDay);
+api.day().then(showDay);
 function hero() {
   try {
     heroPrice(); heroPortfolio(heroPosition());
@@ -1219,13 +1247,14 @@ function hkDefaults() {
     presets: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ({ key: 'Digit' + n, n })),
     startCount: 1,
     actions: [{ type: 'sellPct', n: 50, key: 'KeyH' }],
-    auto: { on: false, coin: 'btc', pts: 10 } };
+    auto: { on: false, coin: 'btc', pts: 10 },
+    limit: { on: false, down: 10, up: 20 } };
 }
 const clampN = (v, lo, hi, d) => { v = Math.floor(Number(v)); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
 function hkClean(s) {
   const d = hkDefaults(); if (!s || typeof s !== 'object') return d;
   const str = v => typeof v === 'string' ? v : '';
-  const out = { v: 1, keys: {}, presets: [], startCount: clampN(s.startCount, 1, MAX_N, 1), actions: [], auto: {} };
+  const out = { v: 1, keys: {}, presets: [], startCount: clampN(s.startCount, 1, MAX_N, 1), actions: [], auto: {}, limit: {} };
   for (const [k] of BASE_KEYS) out.keys[k] = s.keys && typeof s.keys[k] === 'string' ? s.keys[k] : d.keys[k];
   for (let i = 0; i < 9; i++) { const p = (Array.isArray(s.presets) && s.presets[i]) || d.presets[i]; out.presets.push({ key: str(p.key), n: clampN(p.n, 1, MAX_N, d.presets[i].n) }); }
   for (const a of (Array.isArray(s.actions) ? s.actions : d.actions).slice(0, 12)) if (a && ACT_TYPES[a.type])
@@ -1234,6 +1263,10 @@ function hkClean(s) {
   // Trigger is in points (cents per contract). A setting saved by an older version in dollars comes back switched off.
   const pts = Number(au.pts), ptsOk = Number.isInteger(pts) && pts >= 1 && pts <= 99;
   out.auto = { on: !!au.on && ptsOk, coin: COINS[au.coin] ? au.coin : 'btc', pts: ptsOk ? pts : 10 };
+  // Daily limit, percent of the account at midnight. Blank = no limit that way.
+  const li = s.limit && typeof s.limit === 'object' ? s.limit : d.limit, lp = (v, hi) => { if (v == null || String(v).trim() === '') return null; v = Number(v); return Number.isFinite(v) && v > 0 && v <= hi ? Math.round(v * 10) / 10 : null; };
+  out.limit = { on: !!li.on, down: lp(li.down, 100), up: lp(li.up, 1000) };
+  if (out.limit.down == null && out.limit.up == null) out.limit.on = false;
   return out;
 }
 // What the Windows-logo key is called on this computer.
@@ -1392,6 +1425,12 @@ function drawSettings(msg, err) {
   h += '<label><input type="checkbox" data-f="aon"' + (d.auto.on ? ' checked' : '') + '> Auto cash-out on</label><span></span><span></span>';
   h += '<span>Coin <select data-f="acoin">' + Object.keys(COINS).map(c => '<option value="' + c + '"' + (c === d.auto.coin ? ' selected' : '') + '>' + COINS[c].name + '</option>').join('') + '</select></span><span></span><span></span>';
   h += '<span>Cash out when up ' + num('apts', d.auto.pts, 1, 99, 1) + ' points</span><span></span><span></span></div>';
+  h += '<h3>Daily limit</h3><div class="snote">Stops new bets (Buy Up and Buy Down, by any key) for the rest of the day once today is down or up this much. Selling, closing and auto cash-out still work. ' +
+       'Today starts at midnight on this computer\'s clock and covers the 15-minute markets, after fees, with anything still open counted at what you could sell it for now. ' +
+       'The percent is of what your account was worth at midnight. Once hit, it stays hit until midnight, even if the app is restarted; changing the numbers here starts the check over. Leave a box empty for no limit that way.</div><div class="sgrid">';
+  h += '<label><input type="checkbox" data-f="lon"' + (d.limit.on ? ' checked' : '') + '> Daily limit on</label><span></span><span></span>';
+  h += '<span>Stop when down ' + num('ldown', d.limit.down == null ? '' : d.limit.down, 0.1, 100, 0.1) + ' % today</span><span></span><span></span>';
+  h += '<span>Stop when up ' + num('lup', d.limit.up == null ? '' : d.limit.up, 0.1, 1000, 0.1) + ' % today</span><span></span><span></span></div>';
   h += '<div class="sfoot"><button type="button" data-s="save">Save</button><button type="button" data-s="cancel">Cancel</button><span class="smsg grow' + (err ? ' err' : '') + '">' + esc(msg || '') + '</span>' +
        '<button type="button" class="danger" data-s="reset">' + (RESET_ARM ? 'Click again to reset everything' : 'Reset to defaults') + '</button></div>';
   const top = panel.scrollTop; panel.innerHTML = h; panel.scrollTop = top;
@@ -1403,6 +1442,10 @@ function checkDraft(d) {
   for (let i = 0; i < d.actions.length; i++) { const a = d.actions[i];
     if (a.type !== 'closeAll' && !int(a.n, 1, a.type === 'sellPct' ? 100 : MAX_N)) return 'Custom action ' + (i + 1) + ': ' + (a.type === 'sellPct' ? 'the percent must be a whole number from 1 to 100.' : 'contracts must be a whole number from 1 to ' + MAX_N + '.'); }
   if (!int(d.auto.pts, 1, 99)) return 'Auto cash-out points must be a whole number from 1 to 99.';
+  const pctOk = (v, hi) => String(v == null ? '' : v).trim() === '' || (Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) <= hi);
+  if (!pctOk(d.limit.down, 100)) return 'Daily limit: "down" must be a percent above 0 and at most 100, or empty.';
+  if (!pctOk(d.limit.up, 1000)) return 'Daily limit: "up" must be a percent above 0 and at most 1000, or empty.';
+  if (d.limit.on && String(d.limit.down == null ? '' : d.limit.down).trim() === '' && String(d.limit.up == null ? '' : d.limit.up).trim() === '') return 'Daily limit: fill in at least one of down or up, or turn the limit off.';
   return conflicts(hkClean(d))[0] || '';
 }
 function saveSettings(note) {
@@ -1410,7 +1453,7 @@ function saveSettings(note) {
   if (bad) return drawSettings(bad, true);
   const s = hkClean(DRAFT);
   try { localStorage.setItem('hk_settings', JSON.stringify(s)); } catch (e) { return drawSettings('Could not save: ' + e.message, true); }
-  HS = s; AUTO_DONE = {}; setArmed(false); buildMap(); renderKeys();
+  HS = s; AUTO_DONE = {}; setArmed(false); buildMap(); renderKeys(); api.setLimit(HS.limit).then(showDay);
   log((note || 'Settings saved') + ' - disarmed', 'muted');
   closeSettings();
 }
@@ -1426,7 +1469,7 @@ panel.addEventListener('click', e => {
   if (b.dataset.s === 'save') return saveSettings();
   if (b.dataset.s === 'cancel') return closeSettings();
   if (b.dataset.s === 'reset') {
-    if (!RESET_ARM) { RESET_ARM = true; return drawSettings('This puts back the original keys, contracts 1 to 9, the Sell half action on H and auto cash-out off. Click again to confirm.', true); }
+    if (!RESET_ARM) { RESET_ARM = true; return drawSettings('This puts back the original keys, contracts 1 to 9, the Sell half action on H, auto cash-out off and the daily limit off. Click again to confirm.', true); }
     DRAFT = hkDefaults(); RESET_ARM = false; return saveSettings('Settings reset to defaults');
   }
 });
@@ -1437,6 +1480,8 @@ panel.addEventListener('input', e => {
   else if (t === 'pn') DRAFT.presets[Number(i)].n = v;
   else if (t === 'an') DRAFT.actions[Number(i)].n = v;
   else if (t === 'apts') DRAFT.auto.pts = v;
+  else if (t === 'ldown') DRAFT.limit.down = v;
+  else if (t === 'lup') DRAFT.limit.up = v;
 });
 panel.addEventListener('change', e => {
   const f = e.target.dataset && e.target.dataset.f; if (!f) return;
@@ -1444,6 +1489,7 @@ panel.addEventListener('change', e => {
   if (t === 'at') { const a = DRAFT.actions[Number(i)]; a.type = e.target.value; a.n = a.type === 'sellPct' ? 50 : 1; drawSettings(''); }
   else if (t === 'aon') DRAFT.auto.on = e.target.checked;
   else if (t === 'acoin') DRAFT.auto.coin = e.target.value;
+  else if (t === 'lon') DRAFT.limit.on = e.target.checked;
 });
 // while the panel is open: the next key press goes to the key being set; nothing reaches the hotkeys
 window.addEventListener('keydown', e => {
@@ -1463,7 +1509,7 @@ window.addEventListener('keydown', e => {
 }, true);
 modal.addEventListener('mousedown', e => { if (e.target === modal) closeSettings(); });
 
-buildMap();
+buildMap(); api.setLimit(HS.limit).then(showDay);
 count = HS.startCount; $('count').textContent = count;
 renderKeys(); setArmed(false);
 $('setbtn').onclick = openSettings;

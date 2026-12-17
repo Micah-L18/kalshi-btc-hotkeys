@@ -8,5 +8,7 @@ contextBridge.exposeInMainWorld('api', {
   closeAll: (coin, opts) => ipcRenderer.invoke('closeAll', coin, opts),
   feedState: () => ipcRenderer.invoke('feedState'),
   history: (since) => ipcRenderer.invoke('history', since),
-  on: (ch, fn) => { if (['quote', 'feed', 'account'].includes(ch)) ipcRenderer.on(ch, (e, v) => fn(v)); }
+  day: () => ipcRenderer.invoke('day'),
+  setLimit: (l) => ipcRenderer.invoke('setLimit', l),
+  on: (ch, fn) => { if (['quote', 'feed', 'account', 'day'].includes(ch)) ipcRenderer.on(ch, (e, v) => fn(v)); }
 });
