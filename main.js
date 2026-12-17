@@ -56,7 +56,7 @@ function loadCfg() {
       pk = safeStorage.decryptString(Buffer.from(pk, 'base64'));
     }
     const fixed = normalizePem(pk);
-    cfg = { keyId: raw.keyId || '', privateKey: fixed, env: raw.env || 'prod' };
+    cfg = { keyId: raw.keyId || '', privateKey: fixed, env: raw.env || 'prod', limitHit: raw.limitHit || null, dayStart: raw.dayStart || null };
     let ok = false, kt = '';
     try { kt = crypto.createPrivateKey(fixed).asymmetricKeyType; ok = true; } catch (e) { console.log('[key] still not valid:', e.message); }
     if (ok) console.log('[key] loaded ' + kt + ' key, ' + (fixed !== pk ? 'formatting repaired and re-saved' : 'already fine'));
@@ -68,7 +68,7 @@ function saveCfg() {
   const enc = safeStorage.isEncryptionAvailable();
   const pk = enc ? safeStorage.encryptString(cfg.privateKey).toString('base64') : cfg.privateKey;
   fs.mkdirSync(path.dirname(cfgFile()), { recursive: true });
-  fs.writeFileSync(cfgFile(), JSON.stringify({ keyId: cfg.keyId, privateKey: pk, env: cfg.env, enc }), { mode: 0o600 });
+  fs.writeFileSync(cfgFile(), JSON.stringify({ keyId: cfg.keyId, privateKey: pk, env: cfg.env, enc, limitHit: cfg.limitHit || null, dayStart: cfg.dayStart || null }), { mode: 0o600 });
 }
 
 function sign(ts, method, p) {
@@ -190,7 +190,7 @@ function wsMsg(raw) {
     toPage('quote', { ticker: m.market_ticker, yes_bid: m.yes_bid_dollars, yes_ask: m.yes_ask_dollars, last: m.price_dollars, ts: m.ts_ms || Date.now() });
   } else if (d.type === 'subscribed' && m.channel === 'ticker') tickerSid = m.sid;
   else if (d.type === 'fill' || d.type === 'market_position' || d.type === 'market_positions') {
-    acct.dirty = true; if (d.type === 'fill') acct.fillsDirty = true; toPage('account', d.type);
+    hist.dirty = true; acct.dirty = true; if (d.type === 'fill') acct.fillsDirty = true; toPage('account', d.type); daySoon();
   }
   else if (d.type === 'error') { console.log('[ws] error', JSON.stringify(m)); toPage('feed', { state: wsState, why: m.msg || 'error' }); }
 }
@@ -207,6 +207,8 @@ ipcMain.handle('setConfig', (e, c) => {
   if (c.env && HOSTS[c.env]) cfg.env = c.env;
   saveCfg();
   wsConnect();
+  // another key or Production/Demo: today's numbers belong to a different account now
+  hist.dirty = true; day.data = null; day.at = 0; daySoon(300);
   return { ok: true };
 });
 
@@ -238,6 +240,7 @@ async function loadAccount(coin) {
     acct.balance = b.balance_dollars != null ? b.balance_dollars : b.balance != null ? b.balance / 100 : null;
     // value of open positions, for the portfolio total in the corner
     acct.positionsValue = b.portfolio_value_dollars != null ? b.portfolio_value_dollars : b.portfolio_value != null ? b.portfolio_value / 100 : null;
+    acct.balAt = Date.now();
   } catch (e) { err = 'Balance: ' + e.message; }
   let positionsOk = false;
   try {
@@ -295,6 +298,187 @@ ipcMain.handle('refresh', async (e, coin) => {
   return out;
 });
 
+// ---- betting history: your fills on the 15-minute markets since a given time, plus each market's result.
+// Kalshi can't filter fills by series, so this reads all fills since then (up to 10 pages of 1000) and keeps the
+// 15-minute ones; results come from the public market list, 100 tickers per request. Cached 15s per start time.
+const HIST_TTL = 15000, HIST_PAGES = 10;
+const hist = { key: null, at: 0, data: null, job: null };
+const histMarkets = {}; // ticker -> result, kept for the session
+const flip = s => s === 'yes' ? 'no' : s === 'no' ? 'yes' : s;
+function normFill(x) {
+  // outcome_side: the outcome this fill leaves you positioned for (buy YES / sell NO = yes; buy NO / sell YES = no)
+  let side = x.outcome_side || (x.book_side === 'bid' ? 'yes' : x.book_side === 'ask' ? 'no' : null);
+  if (!side && (x.side === 'yes' || x.side === 'no')) side = x.action === 'sell' ? flip(x.side) : x.side;
+  const num = (d, c) => d != null ? Number(d) : c != null ? Number(c) / 100 : NaN;
+  return {
+    ticker: x.ticker || x.market_ticker, side,
+    n: Number(x.count_fp != null ? x.count_fp : x.count),
+    yes: num(x.yes_price_dollars, x.yes_price), no: num(x.no_price_dollars, x.no_price),
+    fee: Number(x.fee_cost) || 0,
+    t: x.created_time ? Date.parse(x.created_time) / 1000 : Number(x.ts)
+  };
+}
+// History is not urgent: when Kalshi says slow down (429), wait out the pause and try again, up to 6 times.
+async function patientGet(p, auth) {
+  for (let i = 0; ; i++) {
+    const wait = RL.read.until - Date.now();
+    if (wait > 0) await new Promise(r => setTimeout(r, wait + 50));
+    try { return await kalshi('GET', p, null, auth); }
+    catch (e) { if (!/^429/.test(e.message) || i >= 5) throw e; }
+  }
+}
+async function loadHistory(since) {
+  const ours = t => t && Object.values(COINS).some(c => t.startsWith(c.series + '-'));
+  const fills = []; let cursor = '', more = false;
+  for (let page = 0; page < HIST_PAGES; page++) {
+    const d = await patientGet('/portfolio/fills?limit=1000&min_ts=' + since + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), true);
+    const got = d.fills || [];
+    for (const x of got) if (ours(x.ticker || x.market_ticker)) fills.push(normFill(x));
+    cursor = d.cursor || '';
+    more = !!cursor && got.length >= 1000;
+    if (!more) break;
+  }
+  const markets = {}, tickers = [];
+  for (const t of new Set(fills.map(f => f.ticker))) { const k = histMarkets[t]; if (k && (k.result === 'yes' || k.result === 'no')) markets[t] = k; else tickers.push(t); }
+  for (let i = 0; i < tickers.length; i += 100) {
+    // finished markets never change, so only ask about ones not already known
+    const d = await patientGet('/markets?limit=100&tickers=' + tickers.slice(i, i + 100).join(','), false);
+    for (const m of d.markets || []) markets[m.ticker] = histMarkets[m.ticker] = { result: m.result || '', status: m.status, close: m.close_time,
+      yesBid: Number(m.yes_bid_dollars), yesAsk: Number(m.yes_ask_dollars), last: Number(m.last_price_dollars) };
+  }
+  return { since, fills: fills.filter(f => f.side && f.n > 0 && Number.isFinite(f.yes)), markets, truncated: more };
+}
+ipcMain.handle('history', async (e, since) => {
+  const now = Math.floor(Date.now() / 1000);
+  since = Math.max(now - 40 * 86400, Math.min(now, Math.floor(Number(since)) || now - 86400));
+  if (!cfg.keyId || !cfg.privateKey) throw new Error('Enter your API key ID and private key first');
+  if (hist.key === since && hist.data && Date.now() - hist.at < HIST_TTL && !hist.dirty) return hist.data;
+  if (hist.job && hist.jobKey === since) return hist.job;
+  const job = loadHistory(since).then(d => { hist.key = since; hist.data = d; hist.at = Date.now(); hist.dirty = false; return d; })
+    .finally(() => { if (hist.job === job) hist.job = null; });
+  hist.job = job; hist.jobKey = since;
+  return job;
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Today: profit or loss on the 15-minute markets since midnight (this computer's clock), and the daily limit.
+// A market counts for the day it closes. Settled markets count at their result, sold ones at what you sold for,
+// and what you still hold at what you could sell it for right now (best bid), so the number is never flattering.
+// The percent is of what the account was worth at midnight: cash + positions now, minus today's result. Worked out
+// whenever nothing from today is still open (then it is exact) and kept for the day, so price moves do not shift it.
+// Requests: none of its own for the balance (it uses the account poll's), and today's fills only every 15s while
+// something is open, every 60s when flat, and 2s after a fill or order.
+// The limit is checked here, just before an order is sent, so nothing in the page can get around it.
+// Once it is hit it stays hit until midnight (kept in the config file, so restarting the app does not clear it).
+// Only new bets are blocked: selling and closing, by key or auto cash-out, always work.
+// ---------------------------------------------------------------------------------------------------------------
+const DAY_TTL_OPEN = 15000, DAY_TTL_FLAT = 60000, DAY_STALE = 90000;
+const day = { at: 0, job: null, data: null, err: null, timer: null };
+let limit = { on: false, down: null, up: null };
+function midnight(t = Date.now()) { const d = new Date(t); d.setHours(0, 0, 0, 0); return Math.floor(d.getTime() / 1000); }
+function dayName(t = Date.now()) { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function dayResult(h, mid) {
+  const by = {};
+  for (const f of h.fills) {
+    const b = by[f.ticker] || (by[f.ticker] = { q: 0, cash: 0, fee: 0 });
+    const s = f.side === 'yes' ? 1 : -1; // counted in YES: a NO contract is minus one YES
+    b.q += s * f.n; b.cash -= s * f.n * f.yes; b.fee += f.fee;
+  }
+  let pl = 0, fees = 0, bets = 0, open = 0, unknown = 0;
+  for (const t in by) {
+    const b = by[t], m = h.markets[t];
+    if (!m) { unknown++; continue; }
+    if (m.close && Date.parse(m.close) / 1000 <= mid) continue; // closed before midnight: yesterday's
+    const q = Math.abs(b.q) < 1e-9 ? 0 : b.q;
+    let worth;
+    if (m.result === 'yes') worth = q; else if (m.result === 'no') worth = 0;
+    else {
+      if (q) open++;
+      const ok = v => Number.isFinite(v) && v > 0 && v < 1;
+      const live = ['open', 'active'].includes(m.status);
+      // still trading: sell Up at the YES bid, sell Down by buying YES back at the YES ask. Settling: the last trade.
+      const px = q > 0 ? (live && ok(m.yesBid) ? m.yesBid : !live && ok(m.last) ? m.last : 0)
+                       : (live && ok(m.yesAsk) ? m.yesAsk : !live && ok(m.last) ? m.last : 1);
+      worth = q * px;
+    }
+    pl += b.cash + worth - b.fee; fees += b.fee; bets++;
+  }
+  return { pl, fees, bets, open, unknown };
+}
+async function loadDay() {
+  const mid = midnight();
+  // fills from 20 minutes before midnight, so a market that closes just after midnight is counted whole
+  const h = await loadHistory(mid - 1200);
+  let cash = acct.balance, posv = acct.positionsValue;
+  if (cash == null || !(Date.now() - (acct.balAt || 0) < 10000)) {
+    const b = await patientGet('/portfolio/balance', true);
+    cash = b.balance_dollars != null ? b.balance_dollars : b.balance / 100;
+    posv = b.portfolio_value_dollars != null ? b.portfolio_value_dollars : b.portfolio_value != null ? b.portfolio_value / 100 : 0;
+  }
+  cash = Number(cash); posv = Number(posv) || 0;
+  const r = dayResult(h, mid), today = dayName(), est = cash + posv - r.pl;
+  let st = cfg.dayStart && cfg.dayStart.day === today && cfg.dayStart.env === cfg.env ? cfg.dayStart : null;
+  if (Number.isFinite(est) && (!st || (!r.open && Math.abs(st.value - est) > 0.005) || (!st.exact && !r.open))) {
+    st = cfg.dayStart = { day: today, env: cfg.env, value: est, exact: !r.open };
+    try { saveCfg(); } catch (e) { /* kept in memory */ }
+  }
+  const start = st ? st.value : est;
+  return Object.assign(r, { day: today, start, pct: start > 0 ? r.pl / start : null, cash, posv, truncated: h.truncated });
+}
+function limitState(d) {
+  const today = dayName();
+  if (cfg.limitHit && cfg.limitHit.day !== today) { cfg.limitHit = null; try { saveCfg(); } catch (e) { /* kept in memory */ } }
+  if (!limit.on) return { blocked: false };
+  if (cfg.limitHit && (cfg.limitHit.env || 'prod') === cfg.env) return { blocked: true, why: cfg.limitHit.why };
+  if (d && d.day === today && d.pct != null) {
+    const pc = d.pct * 100;
+    let why = null;
+    if (limit.down != null && pc <= -limit.down) why = 'down ' + (-pc).toFixed(1) + '% today (limit ' + limit.down + '%)';
+    else if (limit.up != null && pc >= limit.up) why = 'up ' + pc.toFixed(1) + '% today (limit ' + limit.up + '%)';
+    if (why) { cfg.limitHit = { day: today, env: cfg.env, why, down: limit.down, up: limit.up }; try { saveCfg(); } catch (e) { /* kept in memory */ } return { blocked: true, why }; }
+  }
+  return { blocked: false };
+}
+function dayView() {
+  const d = day.data && day.data.day === dayName() ? day.data : null;
+  return Object.assign({ at: day.at, err: day.err, limit }, d || {}, limitState(d));
+}
+function refreshDay() {
+  if (day.job) return day.job;
+  if (!cfg.keyId || !cfg.privateKey) { day.data = null; day.err = null; toPage('day', dayView()); return Promise.resolve(null); }
+  const job = loadDay().then(d => { day.data = d; day.at = Date.now(); day.err = null; return d; },
+    e => { day.err = e.message; return null; })
+    .finally(() => { day.job = null; toPage('day', dayView()); });
+  day.job = job;
+  return job;
+}
+function daySoon(ms = 2000) { clearTimeout(day.timer); day.timer = setTimeout(refreshDay, ms); }
+setInterval(() => { if (Date.now() - day.at >= (day.data && day.data.open ? DAY_TTL_OPEN : DAY_TTL_FLAT)) refreshDay(); }, 5000);
+ipcMain.handle('day', () => dayView());
+ipcMain.handle('setLimit', (e, l) => {
+  const pct = (v, hi) => { v = Number(v); return v === null || !Number.isFinite(v) || v <= 0 ? null : Math.min(hi, v); };
+  l = l && typeof l === 'object' ? l : {};
+  const next = { on: !!l.on, down: l.down == null || l.down === '' ? null : pct(l.down, 100), up: l.up == null || l.up === '' ? null : pct(l.up, 10000) };
+  // changing the numbers starts the check over: the day's latch only holds for the limits it was set under
+  if (cfg.limitHit && (cfg.limitHit.down !== next.down || cfg.limitHit.up !== next.up)) { cfg.limitHit = null; try { saveCfg(); } catch (e) { /* kept in memory */ } }
+  limit = next;
+  toPage('day', dayView());
+  return dayView();
+});
+// Before a new bet: with the limit on, today's result must be known and recent, or the bet is refused.
+async function limitCheck() {
+  if (!limit.on) return;
+  let st = limitState(day.data);
+  if (st.blocked) throw new Error('refused by the app, nothing sent - daily limit reached: ' + st.why + '. New bets are blocked until midnight; selling and closing still work');
+  if (!day.data || day.data.day !== dayName() || Date.now() - day.at > DAY_STALE) {
+    await Promise.race([refreshDay(), new Promise(r => setTimeout(r, 5000))]);
+    if (!day.data || day.data.day !== dayName() || Date.now() - day.at > DAY_STALE)
+      throw new Error('refused by the app, nothing sent - the daily limit is on but today\'s result could not be checked' + (day.err ? ' (' + day.err + ')' : '') + '. Try again in a moment, or turn the limit off in Settings');
+    st = limitState(day.data);
+    if (st.blocked) throw new Error('refused by the app, nothing sent - daily limit reached: ' + st.why + '. New bets are blocked until midnight; selling and closing still work');
+  }
+}
+
 // Chart and model feeds, fetched here so the page's content security policy can stay 'self' only.
 ipcMain.handle('gl', async (e, what, coin) => {
   const host = COINS[coinOf(coin)].gl;
@@ -309,6 +493,7 @@ ipcMain.handle('gl', async (e, what, coin) => {
 // Immediate-or-cancel limit at the current best price, so nothing is left resting.
 ipcMain.handle('bet', async (e, { dir, count, coin }) => {
   if (!COINS[coin]) throw new Error('No coin chosen');
+  await limitCheck();
   let m;
   try { m = await currentMarket(coin, true); }
   catch (e) { throw new Error('could not read the ' + COINS[coin].name + ' market just before ordering, so nothing was sent - ' + e.message); }
@@ -330,7 +515,7 @@ ipcMain.handle('bet', async (e, { dir, count, coin }) => {
   let r;
   try { r = await kalshi('POST', '/portfolio/events/orders', body); }
   catch (e) { throw new Error(e.message + '  [order was ' + (dir === 'up' ? 'Up' : 'Down') + ' x' + n + ' at ' + Math.round((dir === 'up' ? price : 1 - price) * 100) + 'c on ' + m.ticker + ']'); }
-  acct.dirty = acct.fillsDirty = true;
+  hist.dirty = true; acct.dirty = acct.fillsDirty = true; daySoon(1500);
   return { ticker: m.ticker, dir, count: n, price: dir === 'up' ? price : 1 - price, res: r };
 });
 
@@ -365,7 +550,7 @@ ipcMain.handle('closeAll', async (e, coin, opts) => {
     try { const r = await kalshi('POST', '/portfolio/events/orders', body); results.push({ ticker, up, count: sell, held: qty, price: up ? price : 1 - price, res: r }); }
     catch (e) { results.push({ ticker, up, error: e.message }); }
   }
-  acct.dirty = acct.fillsDirty = true;
+  hist.dirty = true; acct.dirty = acct.fillsDirty = true; daySoon(1500);
   return { results };
 });
 

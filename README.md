@@ -73,6 +73,27 @@ Hotkeys are ignored while typing in a text field. Click the page background firs
 
 Real money in Production mode. Use Demo (demo.kalshi.co keys) to try it first.
 
+## History tab
+
+Your bets on the 15-minute Bitcoin and Ethereum markets, one row per market: which side, how many contracts, average
+entry, how it ended (sold, won or lost at settlement, or still open), the market's result, fees and profit or loss after
+trading fees. Pick Today, 7 days or 30 days and one or both coins; the summary shows net profit or loss, win rate,
+average per bet and fees, with a running total chart. It is built from your Kalshi fills (read only) and refreshes
+every 20 seconds while the tab is open, and soon after each fill.
+
+## Today and the daily limit
+
+The **Today** box in the header shows your profit or loss on the 15-minute markets since midnight (this computer's
+clock), after fees, and the percent of what your account was worth at midnight. Anything still open counts at what you
+could sell it for right now (best bid). A market counts for the day it closes.
+
+The daily limit (Settings, off by default) stops new bets for the rest of the day once today is down or up a set
+percent, for example down 10% or up 20%. Leave either box empty for no limit that way.
+- Only Buy Up and Buy Down are blocked, by any key or custom action. Selling, closing and auto cash-out keep working.
+- The check runs just before an order is sent. If the limit is on and today's result can't be loaded, the bet is
+  refused rather than sent unchecked.
+- Once hit it stays hit until midnight, even after a restart. Changing the numbers in Settings starts the check over.
+
 ## Settings (button in the header)
 - Remap every hotkey (Buy Up, Buy Down, Close, Arm/disarm, Disarm, the nine contract presets, custom actions) to any key. A key can only do one thing; the panel refuses duplicates.
 - Contracts: what each preset key sets (1 to 500 per order) and the contracts at start (default 1).
@@ -80,6 +101,7 @@ Real money in Production mode. Use Demo (demo.kalshi.co keys) to try it first.
 - Auto cash-out: off by default. When on, fires only while armed and only on the chosen coin while it is on screen; closes the current position once when it is up the set number of points: the best bid you could sell at now,
   minus your average entry price, in cents per contract (bought at 40c with a 10-point target, it sells at a 50c bid).
   Before fees. An auto cash-out saved by version 0.1.1 or earlier (set in dollars) comes back switched off: set the points and turn it on again.
+- Daily limit: see [Today and the daily limit](#today-and-the-daily-limit).
 - Opening, saving or resetting settings disarms; hotkeys are off while the panel is open; typing in any field never triggers a hotkey. Saved in the app's local storage; "Reset to defaults" restores the original keys.
 
 ## Keys and privacy
