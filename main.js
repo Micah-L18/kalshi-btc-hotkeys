@@ -534,12 +534,12 @@ ipcMain.handle('interval', async (e, coin, start, want) => {
 });
 
 // Chart and model feeds, fetched here so the page's content security policy can stay 'self' only.
-const NEARS = [10, 25, 50, 100, 250, 500];
+// near: whole dollars, 1 to 1000 (the feed caps it at 1000). The page sends the distance to the target in that mode.
 ipcMain.handle('gl', async (e, what, coin, opt) => {
   const host = COINS[coinOf(coin)].gl;
   let p = GL_FEEDS[what];
   if (!p) throw new Error('Unknown feed');
-  if (what === 'ovol') p += NEARS.includes(Number(opt && opt.near)) ? Number(opt.near) : 50;
+  if (what === 'ovol') { const n = Math.round(Number(opt && opt.near)); p += n >= 1 && n <= 1000 ? n : 50; }
   const res = await fetch(host + p, { headers: { 'User-Agent': 'kalshi-btc-hotkeys' }, signal: AbortSignal.timeout(6000) });
   if (!res.ok) throw new Error(host.replace('https://', '') + ' ' + res.status);
   return res.json();
