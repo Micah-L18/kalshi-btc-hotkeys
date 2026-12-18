@@ -94,6 +94,8 @@ On the live chart, "My trades" now marks your sells as well as your buys.
 
 **Resting within:** pick $10, $25, $50, $100 or $250 in the Order volume panel. The total counts resting orders within
 that distance of the price, and the range is drawn on the live chart (with the "Book now" layer on).
+**To target** counts the orders between the price and the interval's target instead: buys when the target is below the
+price, sells when it is above (the other side is shown faded, for the same distance). The feed counts up to $1,000 away.
 
 ## Today and the daily limit
 
